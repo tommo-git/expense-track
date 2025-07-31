@@ -31,34 +31,19 @@ export default function MinimalApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center px-6 bg-gradient-to-br from-blue-600 to-purple-700">
+    <div className="min-h-screen flex flex-col justify-center px-6 bg-gradient-to-br from-green-600 to-blue-700">
       <div className="max-w-sm mx-auto w-full text-center text-white">
         <div className="mb-8">
-          <div className="text-6xl mb-4">📄</div>
-          <h1 className="text-3xl font-medium mb-2">ReceiptTracker</h1>
-          <p className="text-white/80">Snap, organize, and manage your receipts with smart OCR technology</p>
+          <div className="text-6xl mb-4">🔐</div>
+          <h1 className="text-3xl font-medium mb-2">Simple Login</h1>
+          <p className="text-white/80">Login with username and password - no OAuth required!</p>
         </div>
         
         <div className="bg-white/10 backdrop-blur-sm border-0 mb-6 rounded-lg p-6">
-          <h2 className="text-xl font-medium mb-4 text-white">Features</h2>
-          <ul className="text-left space-y-2 text-white/90">
-            <li className="flex items-center space-x-2">
-              <span>📱</span>
-              <span>Smart receipt scanning</span>
-            </li>
-            <li className="flex items-center space-x-2">
-              <span>📊</span>
-              <span>Weekly Excel exports</span>
-            </li>
-            <li className="flex items-center space-x-2">
-              <span>☁️</span>
-              <span>Secure cloud storage</span>
-            </li>
-            <li className="flex items-center space-x-2">
-              <span>📱</span>
-              <span>Works offline</span>
-            </li>
-          </ul>
+          <h2 className="text-xl font-medium mb-4 text-white">🔑 Updated Simple Authentication</h2>
+          <p className="text-white/90 text-center">
+            No more OAuth complexity - just enter your username and password below!
+          </p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-4">
