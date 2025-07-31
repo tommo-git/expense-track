@@ -8,6 +8,15 @@ This is a Progressive Web App (PWA) for iPhone-friendly receipt management. User
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes
+
+**July 31, 2025 - Authentication System Fixed**
+- ✅ Test login authentication working perfectly
+- ✅ Session management and cookie handling resolved
+- ✅ Google OAuth URL generation corrected (redirect URI: https://d968082c-e7aa-45eb-a418-058a529b042c-00-5h4pwnjpwf2e.riker.replit.dev/api/auth/google/callback)
+- ✅ Dashboard routing and user state management fixed
+- ⚠️ Google OAuth requires redirect URI configuration in Google Cloud Console
+
 ## System Architecture
 
 ### Full-Stack Monorepo Structure

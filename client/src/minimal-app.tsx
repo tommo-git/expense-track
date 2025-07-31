@@ -106,11 +106,16 @@ export default function MinimalApp() {
         </div>
         
         <div className="mt-6 p-3 bg-white/10 rounded-lg">
-          <p className="text-xs text-white/90 mb-2">For Google OAuth to work, add this redirect URI to your Google Cloud Console:</p>
-          <div className="text-xs text-white/80 font-mono break-all bg-black/20 p-2 rounded">
-            https://d968082c-e7aa-45eb-a418-058a529b042c-00-5h4pwnjpwf2e.riker.replit.dev/api/auth/google/callback
+          <div className="mb-3">
+            <p className="text-xs text-white/90 mb-2">📋 To fix Google OAuth, add this redirect URI to your Google Cloud Console:</p>
+            <div className="text-xs text-white/80 font-mono break-all bg-black/20 p-2 rounded mb-2">
+              https://d968082c-e7aa-45eb-a418-058a529b042c-00-5h4pwnjpwf2e.riker.replit.dev/api/auth/google/callback
+            </div>
+            <p className="text-xs text-white/70">Go to: Google Cloud Console → APIs & Services → Credentials → Your OAuth 2.0 Client → Authorized redirect URIs</p>
           </div>
-          <p className="text-xs text-white/70 mt-2">Or use the test login for development</p>
+          <div className="border-t border-white/20 pt-3">
+            <p className="text-xs text-green-300 font-medium">✅ Test login is working perfectly for development!</p>
+          </div>
         </div>
         
         <div className="mt-4 text-xs text-white/70">
