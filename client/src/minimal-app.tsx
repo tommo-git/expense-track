@@ -114,16 +114,24 @@ export default function MinimalApp() {
               <p className="text-xs text-white/80">2. Navigate to: APIs & Services → Credentials</p>
               <p className="text-xs text-white/80">3. Click your OAuth 2.0 Client ID</p>
               <p className="text-xs text-white/80">4. Add this redirect URI:</p>
-              <div className="text-xs text-white/80 font-mono break-all bg-black/20 p-2 rounded">
+              <div className="text-xs text-white/80 font-mono break-all bg-black/20 p-2 rounded" id="redirect-uri">
                 https://d968082c-e7aa-45eb-a418-058a529b042c-00-5h4pwnjpwf2e.riker.replit.dev/api/auth/google/callback
               </div>
               <p className="text-xs text-red-300 mt-2">⚠️ Make sure you add the URI exactly as shown above (no "workspace." prefix)</p>
+              <p className="text-xs text-yellow-300 mt-1">💡 Copy this exact URL to Google Cloud Console → OAuth 2.0 Client → Authorized redirect URIs</p>
               <p className="text-xs text-white/80">5. Save changes</p>
             </div>
           </div>
           <div className="border-t border-white/20 pt-3">
             <p className="text-xs text-green-300 font-medium">✅ Test login is working perfectly for development!</p>
             <p className="text-xs text-white/70 mt-1">Use the green button above while Google OAuth is being configured</p>
+            <div className="mt-2 p-2 bg-red-900/30 rounded text-xs">
+              <p className="text-red-300 font-medium">🚨 Current Issue:</p>
+              <p className="text-red-200">Google shows "OAuth client was not found" - this means:</p>
+              <p className="text-red-200">• Client ID might be incorrect in Replit Secrets</p>
+              <p className="text-red-200">• Redirect URI not added to Google Cloud Console</p>
+              <p className="text-red-200">• OAuth client might be disabled/deleted</p>
+            </div>
           </div>
         </div>
         

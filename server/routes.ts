@@ -78,18 +78,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/auth/google/callback", async (req, res) => {
     try {
-      const { code } = req.query;
+      const { code, error: authError } = req.query;
+      
+      // Check if Google sent an error
+      if (authError) {
+        console.error("Google auth error:", authError);
+        return res.redirect(`/?error=google_${authError}`);
+      }
       
       if (!code) {
+        console.error("No authorization code received");
         return res.redirect('/?error=missing_code');
       }
 
+      console.log("Exchanging code for tokens...");
       const tokens = await exchangeCodeForTokens(code as string);
+      console.log("Got tokens, verifying...");
+      
       const profile = await verifyGoogleToken(tokens.id_token);
+      console.log("Profile verified:", profile.email);
 
       let user = await storage.getUserByGoogleSub(profile.sub);
       
       if (!user) {
+        console.log("Creating new user for:", profile.email);
         user = await storage.createUser({
           email: profile.email,
           displayName: profile.name,
@@ -97,17 +109,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      if (tokens.refresh_token) {
-        const sessionId = await createUserSession(user.id, tokens.refresh_token);
-        
-        res.cookie("session_id", sessionId, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
-          sameSite: "lax",
-          maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-        });
-      }
+      // Always create a session, even without refresh token for this flow
+      const sessionId = await createUserSession(user.id, tokens.refresh_token || 'google-session');
+      
+      res.cookie("session_id", sessionId, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+      });
 
+      console.log("Authentication successful, redirecting to dashboard");
       // Redirect to dashboard after successful authentication
       res.redirect('/dashboard');
     } catch (error) {
@@ -529,7 +541,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // For now, regenerate the workbook on download
       const receipts = await storage.getReceiptsByUserAndWeek(userId, isoWeek);
-      const buffer = await createWeeklyWorkbook(receipts, isoWeek);
+      const buffer = await createWeeklyWorkbook(userId, isoWeek, receipts);
 
       res.set({
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -547,7 +559,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   async function updateWorkbook(userId: string, isoWeek: string) {
     try {
       const receipts = await storage.getReceiptsByUserAndWeek(userId, isoWeek);
-      const buffer = await createWeeklyWorkbook(receipts, isoWeek);
+      const buffer = await createWeeklyWorkbook(userId, isoWeek, receipts);
       const fileUrl = `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${buffer.toString('base64')}`;
 
       const existingWorkbook = await storage.getWorkbookByUserAndWeek(userId, isoWeek);
