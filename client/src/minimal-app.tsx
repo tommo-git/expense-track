@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+// Simple Authentication Interface - Updated 2025-07-31
 export default function MinimalApp() {
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [username, setUsername] = useState('TB');
