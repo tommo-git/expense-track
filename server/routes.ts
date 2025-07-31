@@ -8,18 +8,64 @@ import { extractReceiptData } from "./services/openai";
 import { createWeeklyWorkbook, getCurrentISOWeek, getISOWeek } from "./services/excel";
 import { insertReceiptSchema } from "@shared/schema";
 import cookieParser from "cookie-parser";
+import yauzl from "yauzl";
+import { Readable } from "stream";
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB for zip files
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) {
+    if (file.mimetype.startsWith('image/') || file.mimetype === 'application/zip' || file.mimetype === 'application/x-zip-compressed') {
       cb(null, true);
     } else {
-      cb(new Error('Only image files are allowed'));
+      cb(new Error('Only image files and zip archives are allowed'));
     }
   }
 });
+
+// Helper function to extract images from zip buffer
+async function extractImagesFromZip(zipBuffer: Buffer): Promise<Array<{filename: string, buffer: Buffer, mimetype: string}>> {
+  return new Promise((resolve, reject) => {
+    const images: Array<{filename: string, buffer: Buffer, mimetype: string}> = [];
+    
+    yauzl.fromBuffer(zipBuffer, { lazyEntries: true }, (err, zipfile) => {
+      if (err) return reject(err);
+      
+      zipfile.readEntry();
+      
+      zipfile.on("entry", (entry) => {
+        const filename = entry.fileName.toLowerCase();
+        
+        // Check if it's an image file
+        if (filename.match(/\.(jpg|jpeg|png|gif|webp)$/i)) {
+          zipfile.openReadStream(entry, (err, readStream) => {
+            if (err) return reject(err);
+            
+            const chunks: Buffer[] = [];
+            readStream.on("data", (chunk) => chunks.push(chunk));
+            readStream.on("end", () => {
+              const buffer = Buffer.concat(chunks);
+              let mimetype = 'image/jpeg';
+              
+              if (filename.endsWith('.png')) mimetype = 'image/png';
+              else if (filename.endsWith('.gif')) mimetype = 'image/gif';
+              else if (filename.endsWith('.webp')) mimetype = 'image/webp';
+              
+              images.push({ filename: entry.fileName, buffer, mimetype });
+              zipfile.readEntry();
+            });
+          });
+        } else {
+          zipfile.readEntry();
+        }
+      });
+      
+      zipfile.on("end", () => {
+        resolve(images);
+      });
+    });
+  });
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   app.use(cookieParser());
@@ -127,7 +173,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Receipt routes
+  // Receipt routes - single image upload
   app.post("/api/receipts", requireAuth, upload.single('image'), async (req: AuthenticatedRequest, res) => {
     try {
       if (!req.file) {
@@ -178,7 +224,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         // Update workbook
-        await updateWorkbook(userId, isoWeek);
+        const receipts = await storage.getReceiptsByUserAndWeek(userId, isoWeek);
+        await createWeeklyWorkbook(userId, isoWeek, receipts);
       } catch (error) {
         console.error("OCR processing error:", error);
         await storage.updateReceipt(receipt.id, { status: "failed" });
@@ -186,6 +233,168 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Receipt upload error:", error);
       res.status(500).json({ error: "Failed to process receipt" });
+    }
+  });
+
+  // Multiple image upload endpoint
+  app.post("/api/receipts/multiple", requireAuth, upload.array('images', 20), async (req: AuthenticatedRequest, res) => {
+    try {
+      const files = req.files as Express.Multer.File[];
+      if (!files || files.length === 0) {
+        return res.status(400).json({ error: "At least one image file required" });
+      }
+
+      const userId = req.user!.id;
+      const currentDate = new Date();
+      const isoWeek = getISOWeek(currentDate);
+      const receipts = [];
+
+      // Process each uploaded image
+      for (const file of files) {
+        const base64Image = file.buffer.toString('base64');
+        
+        const receipt = await storage.createReceipt({
+          userId,
+          isoWeek,
+          imgUrl: `data:${file.mimetype};base64,${base64Image}`,
+          merchant: "Processing...",
+          date: currentDate.toISOString().split('T')[0],
+          time: currentDate.toTimeString().split(' ')[0].substring(0, 5),
+          net: "0",
+          vat: "0",
+          gross: "0",
+          currency: "GBP",
+          category: "other",
+          status: "processing",
+        });
+
+        receipts.push(receipt);
+
+        // Process OCR in background
+        setImmediate(async () => {
+          try {
+            const receiptData = await extractReceiptData(base64Image);
+            
+            await storage.updateReceipt(receipt.id, {
+              merchant: receiptData.merchant,
+              date: receiptData.date,
+              time: receiptData.time,
+              net: receiptData.net.toString(),
+              vat: receiptData.vat.toString(),
+              gross: receiptData.gross.toString(),
+              currency: receiptData.currency,
+              category: receiptData.category,
+              status: receiptData.confidence >= 0.8 ? "processed" : "failed",
+            });
+          } catch (error) {
+            console.error("OCR processing error:", error);
+            await storage.updateReceipt(receipt.id, { status: "failed" });
+          }
+        });
+      }
+
+      // Update workbook after processing all receipts
+      setImmediate(async () => {
+        try {
+          const receipts = await storage.getReceiptsByUserAndWeek(userId, isoWeek);
+          await createWeeklyWorkbook(userId, isoWeek, receipts);
+        } catch (error) {
+          console.error("Workbook update error:", error);
+        }
+      });
+
+      res.json({ 
+        message: `${receipts.length} receipts uploaded successfully`,
+        receipts: receipts
+      });
+    } catch (error) {
+      console.error("Multiple receipt upload error:", error);
+      res.status(500).json({ error: "Failed to process receipts" });
+    }
+  });
+
+  // Zip file upload endpoint
+  app.post("/api/receipts/zip", requireAuth, upload.single('zipfile'), async (req: AuthenticatedRequest, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "Zip file required" });
+      }
+
+      const userId = req.user!.id;
+      const currentDate = new Date();
+      const isoWeek = getISOWeek(currentDate);
+
+      // Extract images from zip
+      const images = await extractImagesFromZip(req.file.buffer);
+      
+      if (images.length === 0) {
+        return res.status(400).json({ error: "No valid images found in zip file" });
+      }
+
+      const receipts = [];
+
+      // Process each extracted image
+      for (const image of images) {
+        const base64Image = image.buffer.toString('base64');
+        
+        const receipt = await storage.createReceipt({
+          userId,
+          isoWeek,
+          imgUrl: `data:${image.mimetype};base64,${base64Image}`,
+          merchant: "Processing...",
+          date: currentDate.toISOString().split('T')[0],
+          time: currentDate.toTimeString().split(' ')[0].substring(0, 5),
+          net: "0",
+          vat: "0",
+          gross: "0",
+          currency: "GBP",
+          category: "other",
+          status: "processing",
+        });
+
+        receipts.push(receipt);
+
+        // Process OCR in background
+        setImmediate(async () => {
+          try {
+            const receiptData = await extractReceiptData(base64Image);
+            
+            await storage.updateReceipt(receipt.id, {
+              merchant: receiptData.merchant,
+              date: receiptData.date,
+              time: receiptData.time,
+              net: receiptData.net.toString(),
+              vat: receiptData.vat.toString(),
+              gross: receiptData.gross.toString(),
+              currency: receiptData.currency,
+              category: receiptData.category,
+              status: receiptData.confidence >= 0.8 ? "processed" : "failed",
+            });
+          } catch (error) {
+            console.error("OCR processing error:", error);
+            await storage.updateReceipt(receipt.id, { status: "failed" });
+          }
+        });
+      }
+
+      // Update workbook after processing all receipts
+      setImmediate(async () => {
+        try {
+          const receipts = await storage.getReceiptsByUserAndWeek(userId, isoWeek);
+          await createWeeklyWorkbook(userId, isoWeek, receipts);
+        } catch (error) {
+          console.error("Workbook update error:", error);
+        }
+      });
+
+      res.json({ 
+        message: `${receipts.length} receipts extracted from zip and uploaded successfully`,
+        receipts: receipts,
+        extractedFiles: images.map(img => img.filename)
+      });
+    } catch (error) {
+      console.error("Zip upload error:", error);
+      res.status(500).json({ error: "Failed to process zip file" });
     }
   });
 

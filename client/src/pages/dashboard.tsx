@@ -11,6 +11,7 @@ import { formatCurrency, getCategoryColor, getUserInitials } from "@/lib/utils";
 import CameraModal from "@/components/camera-modal";
 import ReceiptModal from "@/components/receipt-modal";
 import BottomNav from "@/components/bottom-nav";
+import MultipleUploadModal from "@/components/multiple-upload-modal";
 
 interface Receipt {
   id: string;
@@ -55,6 +56,7 @@ export default function DashboardPage() {
   const [selectedWeek, setSelectedWeek] = useState("current");
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
   const [showCamera, setShowCamera] = useState(false);
+  const [showMultipleUpload, setShowMultipleUpload] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
 
@@ -378,11 +380,19 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* Floating Action Button */}
-      <div className="fixed bottom-24 right-6 z-30">
+      {/* Floating Action Buttons */}
+      <div className="fixed bottom-24 right-6 z-30 flex flex-col gap-3">
+        <Button
+          className="w-14 h-14 bg-green-600 hover:bg-green-700 text-white rounded-full shadow-lg"
+          onClick={() => setShowMultipleUpload(true)}
+          title="Upload multiple receipts"
+        >
+          <i className="fas fa-images text-xl"></i>
+        </Button>
         <Button
           className="w-14 h-14 bg-receipt-primary hover:bg-receipt-primary-dark text-white rounded-full shadow-lg"
           onClick={() => setShowCamera(true)}
+          title="Take single photo"
         >
           <i className="fas fa-camera text-xl"></i>
         </Button>
@@ -417,6 +427,11 @@ export default function DashboardPage() {
           }}
         />
       )}
+
+      <MultipleUploadModal
+        isOpen={showMultipleUpload}
+        onClose={() => setShowMultipleUpload(false)}
+      />
 
       {/* Bottom Navigation */}
       <BottomNav />

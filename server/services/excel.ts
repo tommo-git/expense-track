@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { Receipt } from "@shared/schema";
 
-export async function createWeeklyWorkbook(receipts: Receipt[], isoWeek: string): Promise<Buffer> {
+export async function createWeeklyWorkbook(userId: string, isoWeek: string, receipts: Receipt[]): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet(`Week ${isoWeek}`);
 
