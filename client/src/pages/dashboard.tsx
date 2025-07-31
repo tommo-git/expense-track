@@ -210,13 +210,13 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-receipt-background pb-20">
+    <div className="min-h-screen bg-gray-50 pb-20" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif' }}>
       {/* Header */}
-      <header className="bg-receipt-surface shadow-sm border-b border-gray-200 sticky top-0 z-40">
-        <div className="max-w-md mx-auto flex items-center justify-between p-4">
+      <header className="bg-white/80 backdrop-blur-xl sticky top-0 z-40 border-b border-gray-200/30">
+        <div className="max-w-md mx-auto flex items-center justify-between px-4 py-3">
           <div>
-            <h1 className="text-xl font-medium text-receipt-text-primary">ReceiptTracker</h1>
-            <p className="text-sm text-receipt-text-secondary">{currentWeek}</p>
+            <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">💰 Expenses</h1>
+            <p className="text-sm text-gray-500 font-medium">{currentWeek}</p>
           </div>
           <div className="flex items-center space-x-3">
             {/* Offline Indicator */}
@@ -231,27 +231,27 @@ export default function DashboardPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="w-8 h-8 rounded-full bg-receipt-primary text-white hover:bg-receipt-primary-dark p-0"
+                className="w-9 h-9 rounded-full bg-blue-500 text-white hover:bg-blue-600 p-0 shadow-sm"
                 onClick={() => setShowUserMenu(!showUserMenu)}
               >
-                {getUserInitials(user?.displayName)}
+                <span className="text-sm font-medium">{getUserInitials(user?.displayName)}</span>
               </Button>
               
               {showUserMenu && (
-                <div className="absolute top-10 right-0 bg-receipt-surface rounded-lg shadow-lg py-2 min-w-48 z-50">
-                  <div className="px-4 py-3 border-b border-gray-100">
-                    <p className="font-medium text-receipt-text-primary">{user?.displayName}</p>
-                    <p className="text-sm text-receipt-text-secondary">{user?.email}</p>
+                <div className="absolute top-12 right-0 bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl py-2 min-w-52 z-50 border border-gray-200/50">
+                  <div className="px-4 py-3 border-b border-gray-100/50">
+                    <p className="font-semibold text-gray-900">{user?.displayName}</p>
+                    <p className="text-sm text-gray-500">{user?.email}</p>
                   </div>
                   <Button
                     variant="ghost"
-                    className="w-full justify-start px-4 py-2 text-red-600 hover:bg-red-50"
+                    className="w-full justify-start px-4 py-3 text-red-600 hover:bg-red-50/80 rounded-none font-medium"
                     onClick={() => {
                       setShowUserMenu(false);
                       signOut();
                     }}
                   >
-                    <i className="fas fa-sign-out-alt mr-2"></i>
+                    <i className="fas fa-arrow-right-from-bracket mr-3"></i>
                     Sign Out
                   </Button>
                 </div>
@@ -272,17 +272,18 @@ export default function DashboardPage() {
       <div className="max-w-md mx-auto p-4">
         {/* Weekly Overview */}
         {selectedWeek !== "all" && (
-          <Card className="bg-receipt-surface shadow-sm border border-gray-200 p-4 mb-4">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-lg font-medium text-receipt-text-primary">This Week's Summary</h2>
+          <div className="bg-white/70 backdrop-blur-sm rounded-2xl shadow-sm border border-gray-200/50 p-6 mb-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-gray-900">This Week</h2>
               {weekData?.workbook && (
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => downloadWorkbookMutation.mutate(weekData.isoWeek)}
                   disabled={downloadWorkbookMutation.isPending}
+                  className="h-8 w-8 p-0 text-blue-600 hover:bg-blue-50 rounded-full"
                 >
-                  <i className="fas fa-download"></i>
+                  <i className="fas fa-arrow-down-to-line text-sm"></i>
                 </Button>
               )}
             </div>
