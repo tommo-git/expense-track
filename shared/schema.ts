@@ -93,7 +93,6 @@ export const insertWorkbookSchema = createInsertSchema(workbooks).omit({
 });
 
 export const insertUserSessionSchema = createInsertSchema(userSessions).omit({
-  id: true,
   createdAt: true,
 });
 

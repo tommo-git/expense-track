@@ -97,12 +97,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { email, name } = req.body;
       
-      // Create test user in storage
-      const user = await storage.createUser({
-        email,
-        displayName: name,
-        googleSub: 'test-user-sub'
-      });
+      // Try to find existing user first
+      let user = await storage.getUserByEmail(email);
+      
+      if (!user) {
+        // Create test user if doesn't exist with unique Google Sub
+        const uniqueGoogleSub = `test-user-${Date.now()}-${Math.random().toString(36).substring(7)}`;
+        user = await storage.createUser({
+          email,
+          displayName: name,
+          googleSub: uniqueGoogleSub
+        });
+      }
       
       // Create session token
       const sessionId = await createUserSession(user.id, 'test-refresh-token');

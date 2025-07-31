@@ -85,6 +85,7 @@ export async function createUserSession(userId: string, refreshToken: string): P
   expiresAt.setDate(expiresAt.getDate() + 30); // 30 days
 
   await storage.createSession({
+    id: sessionId,
     userId,
     refreshToken,
     expiresAt,
