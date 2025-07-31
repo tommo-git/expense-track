@@ -10,26 +10,8 @@ import PWABanner from "@/components/pwa-banner";
 import NotFound from "@/pages/not-found";
 
 function Router() {
-  const { user, isLoading } = useAuth();
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-receipt-background">
-        <div className="animate-spin w-8 h-8 border-4 border-receipt-primary border-t-transparent rounded-full"></div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <LoginPage />;
-  }
-
-  return (
-    <Switch>
-      <Route path="/" component={DashboardPage} />
-      <Route component={NotFound} />
-    </Switch>
-  );
+  // Temporarily show login page until auth is fixed
+  return <LoginPage />;
 }
 
 function App() {

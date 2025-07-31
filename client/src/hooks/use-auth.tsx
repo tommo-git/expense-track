@@ -12,12 +12,13 @@ export function useAuth() {
   const { data: user, isLoading } = useQuery<User | null>({
     queryKey: ["/api/auth/me"],
     queryFn: getQueryFn({ on401: "returnNull" }),
+    enabled: false, // Disable the query completely for now
     retry: false,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
-    refetchOnMount: true, // Allow initial mount check
+    refetchOnMount: false,
     refetchOnReconnect: false,
-    refetchInterval: false, // Explicitly disable automatic refetching
+    refetchInterval: false,
   });
 
   const signOutMutation = useMutation({
