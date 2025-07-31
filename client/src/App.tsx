@@ -17,6 +17,8 @@ const queryClient = new QueryClient({
 function AppContent() {
   const { user, isLoading } = useAuth();
 
+  console.log('Auth state:', { user, isLoading }); // Debug log
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-600 to-purple-700">
