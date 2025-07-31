@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -12,6 +13,7 @@ import CameraModal from "@/components/camera-modal";
 import ReceiptModal from "@/components/receipt-modal";
 import BottomNav from "@/components/bottom-nav";
 import MultipleUploadModal from "@/components/multiple-upload-modal";
+import { Trash2 } from "lucide-react";
 
 interface Receipt {
   id: string;
@@ -139,6 +141,32 @@ export default function DashboardPage() {
       toast({
         title: "Download Failed",
         description: "Failed to download workbook. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteReceiptMutation = useMutation({
+    mutationFn: async (receiptId: string) => {
+      const response = await apiRequest(`/api/receipts/${receiptId}`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) throw new Error('Delete failed');
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/weeks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/receipts"] });
+      toast({
+        title: "Receipt Deleted",
+        description: "The receipt has been successfully removed.",
+      });
+    },
+    onError: (error) => {
+      console.error("Delete error:", error);
+      toast({
+        title: "Delete Failed",
+        description: "Failed to delete receipt. Please try again.",
         variant: "destructive",
       });
     },
@@ -322,11 +350,13 @@ export default function DashboardPage() {
             {getReceiptsToShow().map((receipt) => (
               <Card
                 key={receipt.id}
-                className="receipt-card bg-receipt-surface shadow-sm border border-gray-200 p-4 cursor-pointer"
-                onClick={() => setSelectedReceipt(receipt)}
+                className="receipt-card bg-receipt-surface shadow-sm border border-gray-200 p-4"
               >
                 <div className="flex items-center space-x-3">
-                  <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center overflow-hidden">
+                  <div 
+                    className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center overflow-hidden cursor-pointer"
+                    onClick={() => setSelectedReceipt(receipt)}
+                  >
                     {receipt.status === 'processing' ? (
                       <i className="fas fa-image text-gray-400 animate-pulse-slow"></i>
                     ) : (
@@ -338,7 +368,10 @@ export default function DashboardPage() {
                     )}
                   </div>
                   
-                  <div className="flex-1">
+                  <div 
+                    className="flex-1 cursor-pointer" 
+                    onClick={() => setSelectedReceipt(receipt)}
+                  >
                     <h3 className="font-medium text-receipt-text-primary">{receipt.merchant}</h3>
                     <p className="text-sm text-receipt-text-secondary">
                       {new Date(receipt.date).toLocaleDateString()} • {receipt.time} • {receipt.category}
@@ -355,8 +388,37 @@ export default function DashboardPage() {
                     <p className="font-medium text-receipt-text-primary">
                       {formatCurrency(receipt.gross)}
                     </p>
-                    <div className="flex items-center justify-end mt-1">
+                    <div className="flex items-center justify-end mt-1 gap-2">
                       {getStatusIcon(receipt.status)}
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 w-6 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <Trash2 size={14} />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete Receipt</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Are you sure you want to delete this receipt from {receipt.merchant}? This action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => deleteReceiptMutation.mutate(receipt.id)}
+                              className="bg-red-600 hover:bg-red-700"
+                            >
+                              Delete
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
                     </div>
                   </div>
                 </div>

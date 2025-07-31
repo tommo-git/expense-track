@@ -19,8 +19,10 @@ Preferred communication style: Simple, everyday language.
 - ✅ Enhanced UI with triple upload options: Images, PDF Invoices, ZIP Archive
 - ✅ PDF processing service using pdf2pic for image conversion
 - ✅ OCR processing for PDF invoices through OpenAI Vision API
+- ✅ **NEW: Receipt deletion functionality with confirmation dialog**
 - ✅ Session management with secure cookie authentication
 - 🔧 Login endpoint: POST /api/auth/login with username/password
+- 🔧 Delete endpoint: DELETE /api/receipts/:id with user ownership verification
 - 📝 Removed complex Google OAuth in favor of simple authentication
 
 ## System Architecture
