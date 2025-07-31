@@ -76,15 +76,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ url });
   });
 
-  app.post("/api/auth/google/callback", async (req, res) => {
+  app.get("/api/auth/google/callback", async (req, res) => {
     try {
-      const { code } = req.body;
+      const { code } = req.query;
       
       if (!code) {
-        return res.status(400).json({ error: "Authorization code required" });
+        return res.redirect('/?error=missing_code');
       }
 
-      const tokens = await exchangeCodeForTokens(code);
+      const tokens = await exchangeCodeForTokens(code as string);
       const profile = await verifyGoogleToken(tokens.id_token);
 
       let user = await storage.getUserByGoogleSub(profile.sub);
@@ -108,10 +108,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      res.json({ user: { id: user.id, email: user.email, displayName: user.displayName } });
+      // Redirect to dashboard after successful authentication
+      res.redirect('/dashboard');
     } catch (error) {
       console.error("Google auth callback error:", error);
-      res.status(400).json({ error: "Authentication failed" });
+      res.redirect('/?error=auth_failed');
     }
   });
 
