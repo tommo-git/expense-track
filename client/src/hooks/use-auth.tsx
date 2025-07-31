@@ -9,13 +9,15 @@ interface User {
 }
 
 export function useAuth() {
-  const { data: user, isLoading } = useQuery<User | null>({
+  const { data: authResponse, isLoading } = useQuery<{user: User} | null>({
     queryKey: ["/api/auth/me"],
     queryFn: getQueryFn({ on401: "returnNull" }),
     retry: false,
     staleTime: 5 * 60 * 1000, // 5 minutes
     refetchOnWindowFocus: false,
   });
+
+  const user = authResponse?.user || null;
 
   const signOutMutation = useMutation({
     mutationFn: () => apiRequest("POST", "/api/auth/signout"),
@@ -36,7 +38,7 @@ export function useAuth() {
       return response.json();
     },
     onSuccess: (data) => {
-      queryClient.setQueryData(["/api/auth/me"], data.user);
+      queryClient.setQueryData(["/api/auth/me"], data);
     },
   });
 
