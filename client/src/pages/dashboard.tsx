@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { formatCurrency, getCategoryColor, getUserInitials } from "@/lib/utils";
 import CameraModal from "@/components/camera-modal";
 import ReceiptModal from "@/components/receipt-modal";
 import BottomNav from "@/components/bottom-nav";
@@ -160,32 +161,9 @@ export default function DashboardPage() {
     return weekData?.receipts || [];
   };
 
-  const getUserInitials = () => {
-    return user?.displayName
-      .split(' ')
-      .map(name => name[0])
-      .join('')
-      .toUpperCase() || 'U';
-  };
 
-  const formatCurrency = (amount: string | number) => {
-    const num = typeof amount === 'string' ? parseFloat(amount) : amount;
-    return new Intl.NumberFormat('en-GB', {
-      style: 'currency',
-      currency: 'GBP',
-    }).format(num);
-  };
 
-  const getCategoryColor = (category: string) => {
-    const colors = {
-      meals: 'bg-blue-50 text-blue-700',
-      travel: 'bg-green-50 text-green-700',
-      parking: 'bg-purple-50 text-purple-700',
-      accommodation: 'bg-orange-50 text-orange-700',
-      other: 'bg-gray-50 text-gray-700',
-    };
-    return colors[category as keyof typeof colors] || colors.other;
-  };
+
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -225,7 +203,7 @@ export default function DashboardPage() {
                 className="w-8 h-8 rounded-full bg-receipt-primary text-white hover:bg-receipt-primary-dark p-0"
                 onClick={() => setShowUserMenu(!showUserMenu)}
               >
-                {getUserInitials()}
+                {getUserInitials(user?.displayName)}
               </Button>
               
               {showUserMenu && (

@@ -1,23 +1,15 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Route, Switch } from "wouter";
 import { useAuth } from "./hooks/use-auth";
 import MinimalApp from "./minimal-app";
 import Dashboard from "./pages/dashboard";
 import { Toaster } from "@/components/ui/toaster";
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
+import { queryClient } from "@/lib/queryClient";
 
 function AppContent() {
   const { user, isLoading } = useAuth();
 
-  console.log('Auth state:', { user, isLoading }); // Debug log
+
 
   if (isLoading) {
     return (
