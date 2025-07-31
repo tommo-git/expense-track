@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, Upload, FileImage, Archive, Loader2 } from "lucide-react";
+import { X, Upload, FileImage, Archive, FileText, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -13,7 +13,7 @@ interface MultipleUploadModalProps {
 export default function MultipleUploadModal({ isOpen, onClose }: MultipleUploadModalProps) {
   const [dragActive, setDragActive] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
-  const [uploadType, setUploadType] = useState<'images' | 'zip'>('images');
+  const [uploadType, setUploadType] = useState<'images' | 'zip' | 'pdf'>('images');
   const { toast } = useToast();
 
   const uploadMutation = useMutation({
@@ -87,6 +87,20 @@ export default function MultipleUploadModal({ isOpen, onClose }: MultipleUploadM
           variant: "destructive",
         });
       }
+    } else if (uploadType === 'pdf') {
+      const pdfFiles = files.filter(file => 
+        file.type === 'application/pdf' ||
+        file.name.toLowerCase().endsWith('.pdf')
+      );
+      if (pdfFiles.length > 0) {
+        setSelectedFiles(pdfFiles.slice(0, 5)); // Max 5 PDF files
+      } else {
+        toast({
+          title: "Invalid File Type",
+          description: "Please select PDF files",
+          variant: "destructive",
+        });
+      }
     } else {
       const imageFiles = files.filter(file => file.type.startsWith('image/'));
       if (imageFiles.length > 0) {
@@ -112,6 +126,10 @@ export default function MultipleUploadModal({ isOpen, onClose }: MultipleUploadM
     
     if (uploadType === 'zip') {
       formData.append('zipfile', selectedFiles[0]);
+    } else if (uploadType === 'pdf') {
+      selectedFiles.forEach(file => {
+        formData.append('images', file); // Backend expects 'images' for all file types
+      });
     } else {
       selectedFiles.forEach(file => {
         formData.append('images', file);
@@ -121,7 +139,7 @@ export default function MultipleUploadModal({ isOpen, onClose }: MultipleUploadM
     uploadMutation.mutate(formData);
   };
 
-  const handleTypeChange = (type: 'images' | 'zip') => {
+  const handleTypeChange = (type: 'images' | 'zip' | 'pdf') => {
     setUploadType(type);
     setSelectedFiles([]);
   };
@@ -142,21 +160,29 @@ export default function MultipleUploadModal({ isOpen, onClose }: MultipleUploadM
 
         <div className="p-6 space-y-6">
           {/* Upload Type Selection */}
-          <div className="flex gap-4">
+          <div className="flex gap-2">
             <Button
               variant={uploadType === 'images' ? 'default' : 'outline'}
               onClick={() => handleTypeChange('images')}
-              className="flex-1"
+              className="flex-1 text-sm"
             >
-              <FileImage size={20} className="mr-2" />
-              Multiple Images
+              <FileImage size={16} className="mr-1" />
+              Images
+            </Button>
+            <Button
+              variant={uploadType === 'pdf' ? 'default' : 'outline'}
+              onClick={() => handleTypeChange('pdf')}
+              className="flex-1 text-sm"
+            >
+              <FileText size={16} className="mr-1" />
+              PDF Invoices
             </Button>
             <Button
               variant={uploadType === 'zip' ? 'default' : 'outline'}
               onClick={() => handleTypeChange('zip')}
-              className="flex-1"
+              className="flex-1 text-sm"
             >
-              <Archive size={20} className="mr-2" />
+              <Archive size={16} className="mr-1" />
               ZIP Archive
             </Button>
           </div>
@@ -175,18 +201,24 @@ export default function MultipleUploadModal({ isOpen, onClose }: MultipleUploadM
           >
             <Upload size={48} className="mx-auto mb-4 text-gray-400" />
             <p className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-              {uploadType === 'zip' ? 'Drop a ZIP file here' : 'Drop multiple images here'}
+              {uploadType === 'zip' ? 'Drop a ZIP file here' : 
+               uploadType === 'pdf' ? 'Drop PDF invoices here' : 
+               'Drop multiple images here'}
             </p>
             <p className="text-gray-500 dark:text-gray-400 mb-4">
               {uploadType === 'zip' 
                 ? 'or click to select a ZIP file containing receipt images'
+                : uploadType === 'pdf'
+                ? 'or click to select PDF invoice files (max 5)'
                 : 'or click to select multiple receipt images (max 20)'
               }
             </p>
             <input
               type="file"
-              multiple={uploadType === 'images'}
-              accept={uploadType === 'zip' ? '.zip,application/zip' : 'image/*'}
+              multiple={uploadType !== 'zip'}
+              accept={uploadType === 'zip' ? '.zip,application/zip' : 
+                     uploadType === 'pdf' ? '.pdf,application/pdf' :
+                     'image/*'}
               onChange={handleFileInput}
               className="hidden"
               id="file-upload"

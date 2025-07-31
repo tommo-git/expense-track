@@ -10,15 +10,19 @@ import { insertReceiptSchema } from "@shared/schema";
 import cookieParser from "cookie-parser";
 import yauzl from "yauzl";
 import { Readable } from "stream";
+import { processPDFInvoice, isPDFFile } from "./services/pdf";
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB for zip files
+  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB for zip files and PDFs
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/') || file.mimetype === 'application/zip' || file.mimetype === 'application/x-zip-compressed') {
+    if (file.mimetype.startsWith('image/') || 
+        file.mimetype === 'application/zip' || 
+        file.mimetype === 'application/x-zip-compressed' ||
+        file.mimetype === 'application/pdf') {
       cb(null, true);
     } else {
-      cb(new Error('Only image files and zip archives are allowed'));
+      cb(new Error('Only image files, PDF invoices, and zip archives are allowed'));
     }
   }
 });
@@ -190,62 +194,123 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Receipt routes - single image upload
+  // Receipt routes - single image/PDF upload
   app.post("/api/receipts", requireAuth, upload.single('image'), async (req: AuthenticatedRequest, res) => {
     try {
       if (!req.file) {
-        return res.status(400).json({ error: "Image file required" });
+        return res.status(400).json({ error: "Image or PDF file required" });
       }
 
       const userId = req.user!.id;
-      const base64Image = req.file.buffer.toString('base64');
-
-      // Create receipt with processing status
       const currentDate = new Date();
       const isoWeek = getISOWeek(currentDate);
       
-      let receipt = await storage.createReceipt({
-        userId,
-        isoWeek,
-        imgUrl: `data:${req.file.mimetype};base64,${base64Image}`,
-        merchant: "Processing...",
-        date: currentDate.toISOString().split('T')[0],
-        time: currentDate.toTimeString().split(' ')[0].substring(0, 5),
-        net: "0",
-        vat: "0",
-        gross: "0",
-        currency: "GBP",
-        category: "other",
-        status: "processing",
-      });
+      // Handle PDF files
+      if (isPDFFile(req.file.mimetype)) {
+        try {
+          const pdfResult = await processPDFInvoice(req.file.buffer);
+          
+          if (pdfResult.images.length > 0) {
+            // Use the first page image for OCR
+            const firstPageImage = pdfResult.images[0].toString('base64');
+            
+            let receipt = await storage.createReceipt({
+              userId,
+              isoWeek,
+              imgUrl: `data:image/png;base64,${firstPageImage}`,
+              merchant: "Processing PDF Invoice...",
+              date: currentDate.toISOString().split('T')[0],
+              time: currentDate.toTimeString().split(' ')[0].substring(0, 5),
+              net: "0",
+              vat: "0",
+              gross: "0",
+              currency: "GBP",
+              category: "other",
+              status: "processing",
+            });
 
-      res.json(receipt);
+            res.json(receipt);
 
-      // Process OCR in background
-      try {
-        const receiptData = await extractReceiptData(base64Image);
-        
-        const updatedReceipt = await storage.updateReceipt(receipt.id, {
-          merchant: receiptData.merchant,
-          date: receiptData.date,
-          time: receiptData.time,
-          net: receiptData.net.toString(),
-          vat: receiptData.vat.toString(),
-          gross: receiptData.gross.toString(),
-          currency: receiptData.currency,
-          category: receiptData.category,
-          status: receiptData.confidence >= 0.8 ? "processed" : "failed",
-        });
-        if (updatedReceipt) {
-          receipt = updatedReceipt;
+            // Process OCR in background
+            try {
+              const receiptData = await extractReceiptData(firstPageImage);
+              
+              const updatedReceipt = await storage.updateReceipt(receipt.id, {
+                merchant: receiptData.merchant,
+                date: receiptData.date,
+                time: receiptData.time,
+                net: receiptData.net.toString(),
+                vat: receiptData.vat.toString(),
+                gross: receiptData.gross.toString(),
+                currency: receiptData.currency,
+                category: receiptData.category,
+                status: receiptData.confidence >= 0.8 ? "processed" : "failed",
+              });
+              if (updatedReceipt) {
+                receipt = updatedReceipt;
+              }
+
+              // Update workbook
+              const receipts = await storage.getReceiptsByUserAndWeek(userId, isoWeek);
+              await createWeeklyWorkbook(userId, isoWeek, receipts);
+            } catch (error) {
+              console.error("PDF OCR processing error:", error);
+              await storage.updateReceipt(receipt.id, { status: "failed" });
+            }
+          } else {
+            return res.status(400).json({ error: "Failed to process PDF - could not convert to image" });
+          }
+        } catch (error) {
+          console.error("PDF processing error:", error);
+          return res.status(500).json({ error: "Failed to process PDF invoice" });
         }
+      } else {
+        // Handle regular image files
+        const base64Image = req.file.buffer.toString('base64');
 
-        // Update workbook
-        const receipts = await storage.getReceiptsByUserAndWeek(userId, isoWeek);
-        await createWeeklyWorkbook(userId, isoWeek, receipts);
-      } catch (error) {
-        console.error("OCR processing error:", error);
-        await storage.updateReceipt(receipt.id, { status: "failed" });
+        let receipt = await storage.createReceipt({
+          userId,
+          isoWeek,
+          imgUrl: `data:${req.file.mimetype};base64,${base64Image}`,
+          merchant: "Processing...",
+          date: currentDate.toISOString().split('T')[0],
+          time: currentDate.toTimeString().split(' ')[0].substring(0, 5),
+          net: "0",
+          vat: "0",
+          gross: "0",
+          currency: "GBP",
+          category: "other",
+          status: "processing",
+        });
+
+        res.json(receipt);
+
+        // Process OCR in background
+        try {
+          const receiptData = await extractReceiptData(base64Image);
+          
+          const updatedReceipt = await storage.updateReceipt(receipt.id, {
+            merchant: receiptData.merchant,
+            date: receiptData.date,
+            time: receiptData.time,
+            net: receiptData.net.toString(),
+            vat: receiptData.vat.toString(),
+            gross: receiptData.gross.toString(),
+            currency: receiptData.currency,
+            category: receiptData.category,
+            status: receiptData.confidence >= 0.8 ? "processed" : "failed",
+          });
+          if (updatedReceipt) {
+            receipt = updatedReceipt;
+          }
+
+          // Update workbook
+          const receipts = await storage.getReceiptsByUserAndWeek(userId, isoWeek);
+          await createWeeklyWorkbook(userId, isoWeek, receipts);
+        } catch (error) {
+          console.error("OCR processing error:", error);
+          await storage.updateReceipt(receipt.id, { status: "failed" });
+        }
       }
     } catch (error) {
       console.error("Receipt upload error:", error);
@@ -266,48 +331,101 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const isoWeek = getISOWeek(currentDate);
       const receipts = [];
 
-      // Process each uploaded image
+      // Process each uploaded file (images or PDFs)
       for (const file of files) {
-        const base64Image = file.buffer.toString('base64');
-        
-        const receipt = await storage.createReceipt({
-          userId,
-          isoWeek,
-          imgUrl: `data:${file.mimetype};base64,${base64Image}`,
-          merchant: "Processing...",
-          date: currentDate.toISOString().split('T')[0],
-          time: currentDate.toTimeString().split(' ')[0].substring(0, 5),
-          net: "0",
-          vat: "0",
-          gross: "0",
-          currency: "GBP",
-          category: "other",
-          status: "processing",
-        });
-
-        receipts.push(receipt);
-
-        // Process OCR in background
-        setImmediate(async () => {
+        if (isPDFFile(file.mimetype)) {
+          // Handle PDF files
           try {
-            const receiptData = await extractReceiptData(base64Image);
+            const pdfResult = await processPDFInvoice(file.buffer);
             
-            await storage.updateReceipt(receipt.id, {
-              merchant: receiptData.merchant,
-              date: receiptData.date,
-              time: receiptData.time,
-              net: receiptData.net.toString(),
-              vat: receiptData.vat.toString(),
-              gross: receiptData.gross.toString(),
-              currency: receiptData.currency,
-              category: receiptData.category,
-              status: receiptData.confidence >= 0.8 ? "processed" : "failed",
-            });
+            if (pdfResult.images.length > 0) {
+              const firstPageImage = pdfResult.images[0].toString('base64');
+              
+              const receipt = await storage.createReceipt({
+                userId,
+                isoWeek,
+                imgUrl: `data:image/png;base64,${firstPageImage}`,
+                merchant: "Processing PDF Invoice...",
+                date: currentDate.toISOString().split('T')[0],
+                time: currentDate.toTimeString().split(' ')[0].substring(0, 5),
+                net: "0",
+                vat: "0",
+                gross: "0",
+                currency: "GBP",
+                category: "other",
+                status: "processing",
+              });
+              
+              receipts.push(receipt);
+
+              // Process OCR in background
+              setTimeout(async () => {
+                try {
+                  const receiptData = await extractReceiptData(firstPageImage);
+                  await storage.updateReceipt(receipt.id, {
+                    merchant: receiptData.merchant,
+                    date: receiptData.date,
+                    time: receiptData.time,
+                    net: receiptData.net.toString(),
+                    vat: receiptData.vat.toString(),
+                    gross: receiptData.gross.toString(),
+                    currency: receiptData.currency,
+                    category: receiptData.category,
+                    status: receiptData.confidence >= 0.8 ? "processed" : "failed",
+                  });
+                } catch (error) {
+                  console.error("PDF OCR processing error:", error);
+                  await storage.updateReceipt(receipt.id, { status: "failed" });
+                }
+              }, 100);
+            }
           } catch (error) {
-            console.error("OCR processing error:", error);
-            await storage.updateReceipt(receipt.id, { status: "failed" });
+            console.error("PDF processing error:", error);
+            // Skip this PDF and continue with others
           }
-        });
+        } else {
+          // Handle regular image files
+          const base64Image = file.buffer.toString('base64');
+          
+          const receipt = await storage.createReceipt({
+            userId,
+            isoWeek,
+            imgUrl: `data:${file.mimetype};base64,${base64Image}`,
+            merchant: "Processing...",
+            date: currentDate.toISOString().split('T')[0],
+            time: currentDate.toTimeString().split(' ')[0].substring(0, 5),
+            net: "0",
+            vat: "0",
+            gross: "0",
+            currency: "GBP",
+            category: "other",
+            status: "processing",
+          });
+
+          receipts.push(receipt);
+
+          // Process OCR in background
+          setImmediate(async () => {
+            try {
+              const receiptData = await extractReceiptData(base64Image);
+              
+              await storage.updateReceipt(receipt.id, {
+                merchant: receiptData.merchant,
+                date: receiptData.date,
+                time: receiptData.time,
+                net: receiptData.net.toString(),
+                vat: receiptData.vat.toString(),
+                gross: receiptData.gross.toString(),
+                currency: receiptData.currency,
+                category: receiptData.category,
+                status: receiptData.confidence >= 0.8 ? "processed" : "failed",
+              });
+            } catch (error) {
+              console.error("OCR processing error:", error);
+              await storage.updateReceipt(receipt.id, { status: "failed" });
+            }
+          });
+        }
       }
 
       // Update workbook after processing all receipts

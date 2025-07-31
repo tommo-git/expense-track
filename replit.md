@@ -10,13 +10,15 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
-**July 31, 2025 - Simple Username/Password Authentication**
+**July 31, 2025 - Simple Username/Password Authentication & PDF Invoice Support**
 - ✅ Implemented simple username/password authentication system
 - ✅ Created hardcoded login: Username "TB", Password "123456"
 - ✅ Multiple image upload functionality implemented (up to 20 images)
 - ✅ ZIP file upload support with automatic image extraction
-- ✅ Enhanced UI with dual floating action buttons for single and bulk uploads
-- ✅ Fixed all LSP errors and clean login form implementation
+- ✅ **NEW: PDF invoice upload support with automatic conversion to images**
+- ✅ Enhanced UI with triple upload options: Images, PDF Invoices, ZIP Archive
+- ✅ PDF processing service using pdf2pic for image conversion
+- ✅ OCR processing for PDF invoices through OpenAI Vision API
 - ✅ Session management with secure cookie authentication
 - 🔧 Login endpoint: POST /api/auth/login with username/password
 - 📝 Removed complex Google OAuth in favor of simple authentication
