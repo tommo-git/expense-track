@@ -151,38 +151,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Test login for development
-  app.post("/api/auth/test-login", async (req, res) => {
+  // Simple username/password login
+  app.post("/api/auth/login", async (req, res) => {
     try {
-      const { email, name } = req.body;
+      const { username, password } = req.body;
       
-      // Try to find existing user first
-      let user = await storage.getUserByEmail(email);
-      
-      if (!user) {
-        // Create test user if doesn't exist with unique Google Sub
-        const uniqueGoogleSub = `test-user-${Date.now()}-${Math.random().toString(36).substring(7)}`;
-        user = await storage.createUser({
-          email,
-          displayName: name,
-          googleSub: uniqueGoogleSub
+      // Simple hardcoded authentication
+      if (username === 'TB' && password === '123456') {
+        // Try to find existing user or create
+        let user = await storage.getUserByEmail('tb@receipts.com');
+        
+        if (!user) {
+          const uniqueGoogleSub = `simple-user-${Date.now()}`;
+          user = await storage.createUser({
+            email: 'tb@receipts.com',
+            displayName: 'TB User',
+            googleSub: uniqueGoogleSub
+          });
+        }
+        
+        // Create session token
+        const sessionId = await createUserSession(user.id, 'simple-login-token');
+        
+        res.cookie("session_id", sessionId, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
         });
+        
+        res.json({ user: { id: user.id, email: user.email, displayName: user.displayName } });
+      } else {
+        res.status(401).json({ error: 'Invalid username or password' });
       }
-      
-      // Create session token
-      const sessionId = await createUserSession(user.id, 'test-refresh-token');
-      
-      res.cookie("session_id", sessionId, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-      });
-      
-      res.json({ user: { id: user.id, email: user.email, displayName: user.displayName } });
     } catch (error) {
-      console.error('Test login error:', error);
-      res.status(500).json({ error: 'Test login failed' });
+      console.error('Login error:', error);
+      res.status(500).json({ error: 'Login failed' });
     }
   });
 
