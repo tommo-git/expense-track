@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-// Simple Authentication Interface - Updated 2025-07-31
+// Simple Authentication Interface - Updated 2025-07-31 v4 Final
 export default function MinimalApp() {
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [username, setUsername] = useState('TB');
@@ -18,7 +18,8 @@ export default function MinimalApp() {
       });
 
       if (response.ok) {
-        window.location.href = '/dashboard';
+        // Force a complete page reload to clear any cached routes
+        window.location.replace('/dashboard');
       } else {
         const errorData = await response.json();
         alert(errorData.error || 'Login failed');
@@ -32,18 +33,18 @@ export default function MinimalApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center px-6 bg-gradient-to-br from-green-600 to-blue-700">
+    <div className="min-h-screen flex flex-col justify-center px-6 bg-gradient-to-br from-green-600 to-blue-700" key="final-auth-interface">
       <div className="max-w-sm mx-auto w-full text-center text-white">
         <div className="mb-8">
           <div className="text-6xl mb-4">🔐</div>
-          <h1 className="text-3xl font-medium mb-2">Simple Login</h1>
-          <p className="text-white/80">Login with username and password - no OAuth required!</p>
+          <h1 className="text-3xl font-medium mb-2">Simple Login (Final)</h1>
+          <p className="text-white/80">Username/Password Authentication - No Google OAuth!</p>
         </div>
         
         <div className="bg-white/10 backdrop-blur-sm border-0 mb-6 rounded-lg p-6">
-          <h2 className="text-xl font-medium mb-4 text-white">🔑 Updated Simple Authentication</h2>
+          <h2 className="text-xl font-medium mb-4 text-white">🔑 Simple Authentication</h2>
           <p className="text-white/90 text-center">
-            No more OAuth complexity - just enter your username and password below!
+            Username: TB, Password: 123456
           </p>
         </div>
 
