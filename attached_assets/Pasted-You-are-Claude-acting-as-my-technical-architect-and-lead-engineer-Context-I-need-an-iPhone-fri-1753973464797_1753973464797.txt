@@ -1,0 +1,93 @@
+You are Claude, acting as my technical architect and lead engineer.
+
+Context
+I need an iPhone-friendly Progressive Web App that lets me snap a receipt, send it to ChatGPT Vision for OCR and parsing, then write each receipt to a weekly Excel workbook (one .xlsx per ISO week). The workbook must live alongside the original receipt image, and historical weeks stay downloadable. Login happens through my Google account with a “remember me” option on the same device. The app keeps its own backend database.
+
+Objectives
+Design the full solution, justify tech choices, outline data models and user flows, and provide code scaffolding or snippets that speed up implementation.
+
+Requirements
+1. High-level architecture  
+   • Show how the PWA front-end, backend API, database, cloud storage and OpenAI Vision API fit together.  
+   • Explain hosting options.
+
+2. Tech stack decisions  
+   • Front-end (e.g. React + Vite + TypeScript; include rationale).  
+   • Backend (Node/Express or FastAPI, plus your reasoning).  
+   • Database (PostgreSQL via Supabase, Firebase, or similar).  
+   • Cloud storage for images (S3, Supabase Storage, etc.).  
+   • Auth via Google OAuth2 with silent token refresh for “remember me”.
+
+3. Data model (tables / collections)  
+   users: id, email, display_name, google_sub, created_at  
+   receipts: id, user_id, iso_week, img_url, merchant, date, time, net, vat, gross, currency, category, created_at  
+   workbooks: id, user_id, iso_week, file_url, created_at  
+   Explain relationships, constraints and indexes.
+
+4. End-to-end workflow  
+   1) User signs in.  
+   2) Shoots or selects a receipt.  
+   3) Front-end uploads image to backend.  
+   4) Backend calls ChatGPT Vision with an extraction prompt that returns strict JSON.  
+   5) Parsed JSON stored with image URL.  
+   6) Receipt row appended to the week’s workbook via exceljs (create workbook if missing).  
+   7) Workbook saved to cloud storage; URL recorded.  
+   8) Front-end refreshes list.
+
+5. API spec  
+   • POST /api/receipts (multipart image) → parsed receipt JSON.  
+   • GET /api/weeks/:isoWeek → receipts plus workbook link.  
+   • GET /api/workbooks/:isoWeek/download → signed URL.  
+   • PATCH /api/receipts/:id → user edits fields, backend updates DB and workbook.
+
+6. OpenAI Vision prompt design  
+   • Provide the exact system / user prompt.  
+   • Ask for merchant, date, time, net, vat, gross, currency and a category from {meals, travel, parking, accommodation, other}.  
+   • Include a fallback if OCR confidence < 0.8.
+
+7. Security & privacy  
+   • Signed URLs for all stored files.  
+   • Mask card numbers before storage.  
+   • Store only minimal Google profile data.
+
+8. Offline & PWA considerations  
+   • Service Worker caching, background sync for offline captures, Add-to-Home-Screen instructions.
+
+9. “Remember me”  
+   • Long-lived encrypted HttpOnly cookie holding the Google refresh token.  
+   • Automatic token refresh; fallback to login when refresh fails.
+
+10. Deployment plan  
+    • Mono-repo with pnpm workspaces or Turborepo.  
+    • GitHub Actions: lint, test, build, deploy, DB migrations.
+
+11. Stretch goals (optional)  
+    • Currency conversion to GBP using ECB rates.  
+    • Weekly expense summary via Slack or email.  
+    • Dashboard with charts.
+
+12. Deliverables  
+    • Mermaid or PlantUML architecture diagram.  
+    • Boilerplate repo structure.  
+    • .env.sample file.  
+    • Postman or cURL examples.  
+    • Short “next actions” checklist.
+
+Additional considerations (do not skip)
+A. Logging, monitoring, alerting and cost tracking for OpenAI calls.  
+B. Testing strategy: unit, integration, end-to-end, plus screenshot regression for iOS Safari.  
+C. Backup plan and data-retention policy; GDPR-compliant “delete my data” flow.  
+D. Duplicate-receipt detection (hash OCR text or match merchant/date/gross).  
+E. Accessibility: VoiceOver labels, large-text support, colour-contrast checks, progress spinner during OCR.  
+F. Client-side image compression or resizing.  
+G. API versioning (/v1/) and per-user rate limiting.  
+H. Schema migrations with rollback (Prisma, Flyway, or Alembic).  
+I. Learning loop: log before/after JSON when users correct a receipt.  
+J. Privacy policy and terms skeleton for Google OAuth consent screen.  
+K. Batch export: zip all workbooks for a date range.  
+L. Internationalisation for currency and date formats.
+
+Tone
+Keep explanations concise, practical and free of corporate waffle. A light dash of humour is welcome. End with a clear “next steps” list.
+
+Now deliver the full design.
