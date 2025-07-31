@@ -1,0 +1,150 @@
+# Receipt Tracker PWA - Architecture Guide
+
+## Overview
+
+This is a Progressive Web App (PWA) for iPhone-friendly receipt management. Users can capture receipt photos, which are processed using OpenAI Vision API for OCR and data extraction, then automatically organized into weekly Excel workbooks. The application features Google OAuth authentication, cloud storage integration, and offline-capable PWA functionality.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Full-Stack Monorepo Structure
+- **Client**: React + TypeScript + Vite frontend with PWA capabilities
+- **Server**: Express.js backend with TypeScript
+- **Shared**: Common schemas and types using Drizzle ORM and Zod
+- **Database**: PostgreSQL via Neon with Drizzle ORM
+- **Build System**: Vite for frontend, esbuild for backend bundling
+
+### Key Architectural Decisions
+1. **Monorepo Approach**: Enables code sharing between client/server and simplified deployment
+2. **TypeScript Throughout**: Ensures type safety across the entire stack
+3. **PWA-First Design**: Provides native app-like experience on mobile devices
+4. **API-Driven Architecture**: Clean separation between frontend and backend logic
+
+## Key Components
+
+### Frontend Architecture
+- **Framework**: React 18 with functional components and hooks
+- **Styling**: Tailwind CSS with shadcn/ui component library
+- **State Management**: TanStack Query for server state, React hooks for local state
+- **Routing**: Wouter (lightweight React router)
+- **PWA Features**: Service worker, manifest.json, offline capabilities
+- **Camera Integration**: Native MediaDevices API for receipt capture
+
+### Backend Architecture
+- **Framework**: Express.js with TypeScript
+- **Database ORM**: Drizzle with PostgreSQL
+- **Authentication**: Google OAuth 2.0 with session-based auth
+- **File Upload**: Multer for multipart form handling
+- **API Design**: RESTful endpoints with consistent error handling
+
+### Database Schema
+```typescript
+// Users table
+users: {
+  id: uuid (primary key)
+  email: string (unique)
+  displayName: string
+  googleSub: string (unique)
+  createdAt: timestamp
+}
+
+// Receipts table
+receipts: {
+  id: uuid (primary key)
+  userId: foreign key to users
+  isoWeek: string (format: "2024-W03")
+  imgUrl: string
+  merchant: string
+  date: string (ISO format)
+  time: string (HH:MM format)
+  net: decimal
+  vat: decimal
+  gross: decimal
+  currency: string (default: "GBP")
+  category: enum (meals, travel, parking, accommodation, other)
+  status: enum (processing, processed, failed)
+  createdAt: timestamp
+}
+
+// Workbooks table
+workbooks: {
+  id: uuid (primary key)
+  userId: foreign key to users
+  isoWeek: string
+  fileUrl: string
+  createdAt: timestamp
+}
+
+// User sessions table
+userSessions: {
+  id: uuid (primary key)
+  userId: foreign key to users
+  refreshToken: string
+  expiresAt: timestamp
+  createdAt: timestamp
+}
+```
+
+## Data Flow
+
+### Receipt Processing Workflow
+1. **User Authentication**: Google OAuth flow with session management
+2. **Image Capture**: Camera modal with MediaDevices API integration
+3. **File Upload**: Multipart upload to backend via `/api/receipts`
+4. **OCR Processing**: Backend calls OpenAI Vision API for data extraction
+5. **Data Storage**: Parsed receipt data stored in PostgreSQL
+6. **Excel Generation**: Weekly workbooks created/updated using ExcelJS
+7. **Cloud Storage**: Images and workbooks stored with signed URLs
+8. **UI Updates**: TanStack Query invalidates cache and refreshes views
+
+### API Endpoints
+- `POST /api/receipts` - Upload and process receipt image
+- `GET /api/weeks/:isoWeek` - Get receipts for specific ISO week
+- `PATCH /api/receipts/:id` - Update receipt data
+- `GET /api/workbooks/:isoWeek/download` - Get signed download URL
+- `GET/POST /api/auth/*` - Authentication endpoints
+
+## External Dependencies
+
+### Core Dependencies
+- **OpenAI API**: GPT-4 Vision for receipt OCR and data extraction
+- **Google OAuth**: Authentication and user management
+- **Neon Database**: Serverless PostgreSQL hosting
+- **Cloud Storage**: File storage with signed URL access (implementation pending)
+
+### Development Dependencies
+- **Drizzle Kit**: Database migrations and schema management
+- **ESBuild**: Fast TypeScript/JavaScript bundling
+- **PostCSS**: CSS processing with autoprefixer
+- **Font Awesome**: Icon library for UI components
+
+### PWA Dependencies
+- **Service Worker**: Offline functionality and caching
+- **Web App Manifest**: Native app installation
+- **MediaDevices API**: Camera access for receipt capture
+
+## Deployment Strategy
+
+### Production Build Process
+1. **Frontend Build**: Vite builds optimized React bundle to `dist/public`
+2. **Backend Build**: ESBuild bundles Express server to `dist/index.js`
+3. **Database Migration**: Drizzle pushes schema changes to production DB
+4. **Asset Optimization**: Static assets cached with service worker
+
+### Environment Configuration
+- **Development**: Local development with hot reload via Vite
+- **Production**: Single Node.js server serving both API and static files
+- **Database**: Neon PostgreSQL with connection pooling
+- **Environment Variables**: DATABASE_URL, Google OAuth credentials, OpenAI API key
+
+### Key Features
+- **Mobile-First Design**: Optimized for iPhone Safari and Chrome
+- **Offline Capability**: Service worker caches for basic functionality
+- **Real-time Updates**: TanStack Query provides optimistic updates
+- **Error Handling**: Comprehensive error boundaries and user feedback
+- **Security**: Session-based auth, signed URLs, input validation with Zod schemas
+
+The architecture prioritizes developer experience with TypeScript throughout, user experience with PWA features, and maintainability through clean separation of concerns and comprehensive error handling.

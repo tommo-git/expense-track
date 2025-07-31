@@ -1,0 +1,457 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
+import CameraModal from "@/components/camera-modal";
+import ReceiptModal from "@/components/receipt-modal";
+import BottomNav from "@/components/bottom-nav";
+
+interface Receipt {
+  id: string;
+  merchant: string;
+  date: string;
+  time: string;
+  gross: string;
+  category: string;
+  status: "processing" | "processed" | "failed";
+  imgUrl: string;
+}
+
+interface WeekData {
+  isoWeek: string;
+  receipts: Receipt[];
+  summary: {
+    totalGross: number;
+    count: number;
+    categoryTotals: Record<string, number>;
+  };
+  workbook?: {
+    id: string;
+    fileUrl: string;
+  };
+}
+
+function getCurrentISOWeek(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const startDate = new Date(year, 0, 1);
+  const days = Math.floor((now.getTime() - startDate.getTime()) / (24 * 60 * 60 * 1000));
+  const week = Math.ceil((days + startDate.getDay() + 1) / 7);
+  return `${year}-W${week.toString().padStart(2, "0")}`;
+}
+
+export default function DashboardPage() {
+  const { user, signOut } = useAuth();
+  const { toast } = useToast();
+  const [selectedWeek, setSelectedWeek] = useState("current");
+  const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
+  const [showCamera, setShowCamera] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [isOffline, setIsOffline] = useState(!navigator.onLine);
+
+  const currentWeek = getCurrentISOWeek();
+
+  // Network status monitoring
+  useEffect(() => {
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const { data: weekData, isLoading } = useQuery<WeekData>({
+    queryKey: ["/api/weeks", selectedWeek === "current" ? currentWeek : selectedWeek],
+    enabled: selectedWeek !== "all",
+  });
+
+  const { data: allReceipts, isLoading: isLoadingAll } = useQuery<Receipt[]>({
+    queryKey: ["/api/receipts"],
+    enabled: selectedWeek === "all",
+  });
+
+  const uploadReceiptMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append('image', file);
+      const response = await fetch('/api/receipts', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Upload failed');
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/weeks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/receipts"] });
+      toast({
+        title: "Receipt Uploaded",
+        description: "Your receipt is being processed...",
+      });
+    },
+    onError: (error) => {
+      console.error("Upload error:", error);
+      toast({
+        title: "Upload Failed",
+        description: "Failed to upload receipt. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const downloadWorkbookMutation = useMutation({
+    mutationFn: async (isoWeek: string) => {
+      const response = await fetch(`/api/workbooks/${isoWeek}/download`, {
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Download failed');
+      return response.blob();
+    },
+    onSuccess: (blob, isoWeek) => {
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `receipts-${isoWeek}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    },
+    onError: (error) => {
+      console.error("Download error:", error);
+      toast({
+        title: "Download Failed",
+        description: "Failed to download workbook. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleCameraCapture = (file: File) => {
+    setShowCamera(false);
+    uploadReceiptMutation.mutate(file);
+  };
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      uploadReceiptMutation.mutate(file);
+    }
+  };
+
+  const getReceiptsToShow = () => {
+    if (selectedWeek === "all") {
+      return allReceipts || [];
+    }
+    return weekData?.receipts || [];
+  };
+
+  const getUserInitials = () => {
+    return user?.displayName
+      .split(' ')
+      .map(name => name[0])
+      .join('')
+      .toUpperCase() || 'U';
+  };
+
+  const formatCurrency = (amount: string | number) => {
+    const num = typeof amount === 'string' ? parseFloat(amount) : amount;
+    return new Intl.NumberFormat('en-GB', {
+      style: 'currency',
+      currency: 'GBP',
+    }).format(num);
+  };
+
+  const getCategoryColor = (category: string) => {
+    const colors = {
+      meals: 'bg-blue-50 text-blue-700',
+      travel: 'bg-green-50 text-green-700',
+      parking: 'bg-purple-50 text-purple-700',
+      accommodation: 'bg-orange-50 text-orange-700',
+      other: 'bg-gray-50 text-gray-700',
+    };
+    return colors[category as keyof typeof colors] || colors.other;
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case 'processing':
+        return <i className="fas fa-circle-notch animate-spin text-orange-500"></i>;
+      case 'processed':
+        return <div className="w-2 h-2 bg-receipt-secondary rounded-full"></div>;
+      case 'failed':
+        return <i className="fas fa-exclamation-triangle text-red-500"></i>;
+      default:
+        return <div className="w-2 h-2 bg-gray-300 rounded-full"></div>;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-receipt-background pb-20">
+      {/* Header */}
+      <header className="bg-receipt-surface shadow-sm border-b border-gray-200 sticky top-0 z-40">
+        <div className="max-w-md mx-auto flex items-center justify-between p-4">
+          <div>
+            <h1 className="text-xl font-medium text-receipt-text-primary">ReceiptTracker</h1>
+            <p className="text-sm text-receipt-text-secondary">{currentWeek}</p>
+          </div>
+          <div className="flex items-center space-x-3">
+            {/* Offline Indicator */}
+            {isOffline && (
+              <div className="offline-pulse">
+                <i className="fas fa-wifi-slash text-red-500 text-sm"></i>
+              </div>
+            )}
+            
+            {/* User Menu */}
+            <div className="relative">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-8 h-8 rounded-full bg-receipt-primary text-white hover:bg-receipt-primary-dark p-0"
+                onClick={() => setShowUserMenu(!showUserMenu)}
+              >
+                {getUserInitials()}
+              </Button>
+              
+              {showUserMenu && (
+                <div className="absolute top-10 right-0 bg-receipt-surface rounded-lg shadow-lg py-2 min-w-48 z-50">
+                  <div className="px-4 py-3 border-b border-gray-100">
+                    <p className="font-medium text-receipt-text-primary">{user?.displayName}</p>
+                    <p className="text-sm text-receipt-text-secondary">{user?.email}</p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start px-4 py-2 text-red-600 hover:bg-red-50"
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      signOut();
+                    }}
+                  >
+                    <i className="fas fa-sign-out-alt mr-2"></i>
+                    Sign Out
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Click outside to close user menu */}
+      {showUserMenu && (
+        <div 
+          className="fixed inset-0 z-30" 
+          onClick={() => setShowUserMenu(false)}
+        />
+      )}
+
+      <div className="max-w-md mx-auto p-4">
+        {/* Weekly Overview */}
+        {selectedWeek !== "all" && (
+          <Card className="bg-receipt-surface shadow-sm border border-gray-200 p-4 mb-4">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-lg font-medium text-receipt-text-primary">This Week's Summary</h2>
+              {weekData?.workbook && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => downloadWorkbookMutation.mutate(weekData.isoWeek)}
+                  disabled={downloadWorkbookMutation.isPending}
+                >
+                  <i className="fas fa-download"></i>
+                </Button>
+              )}
+            </div>
+            
+            {isLoading ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <Skeleton className="h-16" />
+                  <Skeleton className="h-16" />
+                </div>
+                <Skeleton className="h-8" />
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-4 mb-3">
+                  <div className="text-center">
+                    <p className="text-2xl font-medium text-receipt-text-primary">
+                      {formatCurrency(weekData?.summary.totalGross || 0)}
+                    </p>
+                    <p className="text-sm text-receipt-text-secondary">Total Spent</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-2xl font-medium text-receipt-text-primary">
+                      {weekData?.summary.count || 0}
+                    </p>
+                    <p className="text-sm text-receipt-text-secondary">Receipts</p>
+                  </div>
+                </div>
+                
+                {weekData?.summary.categoryTotals && (
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(weekData.summary.categoryTotals).map(([category, total]) => (
+                      <span key={category} className={`px-2 py-1 rounded-full text-xs ${getCategoryColor(category)}`}>
+                        {category}: {formatCurrency(total)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </Card>
+        )}
+
+        {/* Receipts List */}
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-medium text-receipt-text-primary">Recent Receipts</h2>
+          <Select value={selectedWeek} onValueChange={setSelectedWeek}>
+            <SelectTrigger className="w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="current">This Week</SelectItem>
+              <SelectItem value="all">All Receipts</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {(isLoading || isLoadingAll) ? (
+          <div className="space-y-3">
+            {[...Array(3)].map((_, i) => (
+              <Skeleton key={i} className="h-20" />
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {getReceiptsToShow().map((receipt) => (
+              <Card
+                key={receipt.id}
+                className="receipt-card bg-receipt-surface shadow-sm border border-gray-200 p-4 cursor-pointer"
+                onClick={() => setSelectedReceipt(receipt)}
+              >
+                <div className="flex items-center space-x-3">
+                  <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center overflow-hidden">
+                    {receipt.status === 'processing' ? (
+                      <i className="fas fa-image text-gray-400 animate-pulse-slow"></i>
+                    ) : (
+                      <img 
+                        src={receipt.imgUrl} 
+                        alt="Receipt thumbnail" 
+                        className="w-full h-full object-cover rounded-lg" 
+                      />
+                    )}
+                  </div>
+                  
+                  <div className="flex-1">
+                    <h3 className="font-medium text-receipt-text-primary">{receipt.merchant}</h3>
+                    <p className="text-sm text-receipt-text-secondary">
+                      {new Date(receipt.date).toLocaleDateString()} • {receipt.time} • {receipt.category}
+                    </p>
+                    {receipt.status === 'processing' && (
+                      <p className="text-xs text-orange-600 mt-1">Processing...</p>
+                    )}
+                    {receipt.status === 'failed' && (
+                      <p className="text-xs text-red-600 mt-1">Processing failed</p>
+                    )}
+                  </div>
+                  
+                  <div className="text-right">
+                    <p className="font-medium text-receipt-text-primary">
+                      {formatCurrency(receipt.gross)}
+                    </p>
+                    <div className="flex items-center justify-end mt-1">
+                      {getStatusIcon(receipt.status)}
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            ))}
+
+            {getReceiptsToShow().length === 0 && (
+              <div className="text-center py-12">
+                <i className="fas fa-receipt text-6xl text-gray-300 mb-4"></i>
+                <h3 className="text-lg font-medium text-receipt-text-primary mb-2">No receipts yet</h3>
+                <p className="text-receipt-text-secondary mb-6">Start by capturing your first receipt with the camera button below</p>
+                <Button 
+                  onClick={() => setShowCamera(true)}
+                  className="bg-receipt-primary text-white hover:bg-receipt-primary-dark"
+                >
+                  Take Photo
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Floating Action Button */}
+      <div className="fixed bottom-24 right-6 z-30">
+        <Button
+          className="w-14 h-14 bg-receipt-primary hover:bg-receipt-primary-dark text-white rounded-full shadow-lg"
+          onClick={() => setShowCamera(true)}
+        >
+          <i className="fas fa-camera text-xl"></i>
+        </Button>
+      </div>
+
+      {/* Hidden file input for gallery selection */}
+      <input
+        type="file"
+        accept="image/*"
+        onChange={handleFileSelect}
+        style={{ display: 'none' }}
+        id="file-input"
+      />
+
+      {/* Modals */}
+      <CameraModal
+        isOpen={showCamera}
+        onClose={() => setShowCamera(false)}
+        onCapture={handleCameraCapture}
+        onSelectFromGallery={() => document.getElementById('file-input')?.click()}
+      />
+
+      {selectedReceipt && (
+        <ReceiptModal
+          receipt={selectedReceipt}
+          isOpen={!!selectedReceipt}
+          onClose={() => setSelectedReceipt(null)}
+          onSave={(updatedReceipt) => {
+            queryClient.invalidateQueries({ queryKey: ["/api/weeks"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/receipts"] });
+            setSelectedReceipt(null);
+          }}
+        />
+      )}
+
+      {/* Bottom Navigation */}
+      <BottomNav />
+
+      {/* Offline Notification */}
+      {isOffline && (
+        <div className="fixed bottom-24 left-4 right-4 bg-gray-800 text-white p-4 rounded-lg shadow-lg z-50">
+          <div className="flex items-center space-x-3">
+            <i className="fas fa-wifi-slash text-orange-400"></i>
+            <div className="flex-1">
+              <p className="font-medium">You're offline</p>
+              <p className="text-sm text-gray-300">Photos will sync when you're back online</p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

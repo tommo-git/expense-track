@@ -1,0 +1,31 @@
+{
+  "name": "ReceiptTracker - Smart Receipt Management",
+  "short_name": "ReceiptTracker",
+  "description": "Snap, organize, and manage your receipts with smart OCR technology",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAFAFA",
+  "theme_color": "#1976D2",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgdmlld0JveD0iMCAwIDE5MiAxOTIiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxOTIiIGhlaWdodD0iMTkyIiByeD0iMjQiIGZpbGw9IiMxOTc2RDIiLz4KPHN2ZyB4PSI0OCIgeT0iNDgiIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CjxwYXRoIGQ9Ik0xNCAySDZhMiAyIDAgMCAwLTIgMnYxNmEyIDIgMCAwIDAgMiAyaDhhMiAyIDAgMCAwIDItMlY4eiIvPgo8cG9seWxpbmUgcG9pbnRzPSIxNCwyIDE0LDggMjAsOCIvPgo8bGluZSB4MT0iMTYiIHkxPSIxMyIgeDI9IjgiIHkyPSIxMyIvPgo8bGluZSB4MT0iMTYiIHkxPSIxNyIgeDI9IjgiIHkyPSIxNyIvPgo8cG9seWxpbmUgcG9pbnRzPSIxMCw5IDksOSA4LDkiLz4KPC9zdmc+Cjwvc3ZnPgo=",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgdmlld0JveD0iMCAwIDUxMiA1MTIiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiByeD0iNjQiIGZpbGw9IiMxOTc2RDIiLz4KPHN2ZyB4PSIxMjgiIHk9IjEyOCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgo8cGF0aCBkPSJNMTQgMkg2YTIgMiAwIDAgMC0yIDJ2MTZhMiAyIDAgMCAwIDIgMmg4YTIgMiAwIDAgMCAyLTJWOHoiLz4KPHBvbHlsaW5lIHBvaW50cz0iMTQsMiAxNCw4IDIwLDgiLz4KPGxpbmUgeDE9IjE2IiB5MT0iMTMiIHgyPSI4IiB5Mj0iMTMiLz4KPGxpbmUgeDE9IjE2IiB5MT0iMTciIHgyPSI4IiB5Mj0iMTciLz4KPHBvbHlsaW5lIHBvaW50cz0iMTAsOSA5LDkgOCw5Ii8+Cjwvc3ZnPgo8L3N2Zz4K",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ],
+  "categories": ["productivity", "finance", "business"],
+  "screenshots": [
+    {
+      "src": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIwIiBoZWlnaHQ9IjU2OCIgdmlld0JveD0iMCAwIDMyMCA1NjgiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIzMjAiIGhlaWdodD0iNTY4IiBmaWxsPSIjRkFGQUZBIi8+CjxyZWN0IHg9IjE2IiB5PSIxNiIgd2lkdGg9IjI4OCIgaGVpZ2h0PSI2NCIgcng9IjgiIGZpbGw9IndoaXRlIi8+CjxyZWN0IHg9IjMyIiB5PSIzMiIgd2lkdGg9IjEyOCIgaGVpZ2h0PSIxNiIgcng9IjQiIGZpbGw9IiMyMTIxMjEiLz4KPHJlY3QgeD0iMzIiIHk9IjU2IiB3aWR0aD0iODAiIGhlaWdodD0iOCIgcng9IjQiIGZpbGw9IiM3NTc1NzUiLz4KPGNpcmNsZSBjeD0iMjcyIiBjeT0iNDgiIHI9IjE2IiBmaWxsPSIjMTk3NkQyIi8+CjxyZWN0IHg9IjE2IiB5PSI5NiIgd2lkdGg9IjI4OCIgaGVpZ2h0PSI5NiIgcng9IjgiIGZpbGw9IndoaXRlIi8+CjxyZWN0IHg9IjMyIiB5PSIxMTIiIHdpZHRoPSIxOTIiIGhlaWdodD0iMTYiIHJ4PSI0IiBmaWxsPSIjMjEyMTIxIi8+CjxyZWN0IHg9IjMyIiB5PSIxMzYiIHdpZHRoPSIxMjgiIGhlaWdodD0iMTIiIHJ4PSI0IiBmaWxsPSIjNzU3NTc1Ii8+CjxyZWN0IHg9IjMyIiB5PSIxNTYiIHdpZHRoPSIxNjAiIGhlaWdodD0iMTIiIHJ4PSI0IiBmaWxsPSIjNzU3NTc1Ii8+Cjx0ZXh0IHg9IjI3MiIgeT0iMTM2IiBmb250LWZhbWlseT0iQXJpYWwiIGZvbnQtc2l6ZT0iMTgiIGZvbnQtd2VpZ2h0PSI2MDAiIGZpbGw9IiMyMTIxMjEiPsKjPC90ZXh0Pgo8L3N2Zz4K",
+      "sizes": "320x568",
+      "type": "image/svg+xml",
+      "form_factor": "narrow"
+    }
+  ]
+}
