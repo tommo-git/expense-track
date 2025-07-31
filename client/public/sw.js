@@ -37,8 +37,14 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Handle API requests
+  // Handle API requests - never cache auth endpoints
   if (url.pathname.startsWith('/api/')) {
+    // Never cache authentication endpoints
+    if (url.pathname.includes('/auth/')) {
+      event.respondWith(fetch(request));
+      return;
+    }
+    
     event.respondWith(
       fetch(request)
         .then((response) => {
