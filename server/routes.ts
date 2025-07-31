@@ -75,6 +75,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use(cookieParser());
 
   // Simple username/password authentication routes
+  
+  // Explicitly block any Google OAuth routes that might be cached or requested
+  app.get("/api/auth/google/url", (req, res) => {
+    res.status(404).json({ error: "Google OAuth has been removed. Use simple login." });
+  });
+  
+  app.get("/api/auth/google/callback", (req, res) => {
+    res.status(404).json({ error: "Google OAuth has been removed. Use simple login." });
+  });
+  
+  app.post("/api/auth/test-login", (req, res) => {
+    res.status(404).json({ error: "Test login endpoints removed. Use /api/auth/login." });
+  });
 
   app.post("/api/auth/signout", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {

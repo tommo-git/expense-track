@@ -18,8 +18,8 @@ function AppContent() {
   }
 
   if (!user) {
-    // Force simple login interface - cache busting v3
-    return <MinimalApp key="simple-auth-v3-force-reload" />;
+    // Force simple login interface - cache busting v4
+    return <MinimalApp key="simple-auth-v4-final-no-oauth" />;
   }
 
   return (

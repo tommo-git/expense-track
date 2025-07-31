@@ -1,4 +1,4 @@
-const CACHE_NAME = 'receipt-tracker-v1';
+const CACHE_NAME = 'receipt-tracker-v3-no-oauth-final';
 const STATIC_CACHE_URLS = [
   '/',
   '/manifest.json',
