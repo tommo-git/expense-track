@@ -33,18 +33,20 @@ export default function MinimalApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center px-6 bg-gradient-to-br from-green-600 to-blue-700" key="final-auth-interface">
+    <div className="min-h-screen flex flex-col justify-center px-6 bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700" key="ios26-auth-interface" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif' }}>
       <div className="max-w-sm mx-auto w-full text-center text-white">
         <div className="mb-8">
-          <div className="text-6xl mb-4">🔐</div>
-          <h1 className="text-3xl font-medium mb-2">Simple Login (Final)</h1>
-          <p className="text-white/80">Username/Password Authentication - No Google OAuth!</p>
+          <div className="w-20 h-20 bg-white/10 backdrop-blur-sm rounded-3xl flex items-center justify-center mx-auto mb-6 border border-white/20">
+            <div className="text-4xl">💰</div>
+          </div>
+          <h1 className="text-3xl font-semibold mb-2 tracking-tight" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif' }}>💰 Expenses</h1>
+          <p className="text-white/80 font-medium">Smart Receipt Management</p>
         </div>
         
-        <div className="bg-white/10 backdrop-blur-sm border-0 mb-6 rounded-lg p-6">
-          <h2 className="text-xl font-medium mb-4 text-white">🔑 Simple Authentication</h2>
-          <p className="text-white/90 text-center">
-            Username: TB, Password: 123456
+        <div className="bg-white/10 backdrop-blur-xl border border-white/20 mb-6 rounded-2xl p-6">
+          <h2 className="text-lg font-semibold mb-3 text-white">🔑 Sign In</h2>
+          <p className="text-white/90 text-center text-sm font-medium">
+            Demo: TB / 123456
           </p>
         </div>
 
@@ -58,7 +60,7 @@ export default function MinimalApp() {
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-3 bg-white/10 backdrop-blur-sm border border-white/30 rounded-xl text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-white/50 focus:border-white/50 font-medium"
               placeholder="Enter username"
               required
             />
@@ -73,7 +75,7 @@ export default function MinimalApp() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-3 bg-white/10 backdrop-blur-sm border border-white/30 rounded-xl text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-white/50 focus:border-white/50 font-medium"
               placeholder="Enter password"
               required
             />
@@ -82,19 +84,13 @@ export default function MinimalApp() {
           <button
             type="submit"
             disabled={isSigningIn}
-            className="w-full bg-blue-600 text-white font-medium py-3 px-4 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+            className="w-full bg-white/20 backdrop-blur-sm text-white font-semibold py-3 px-4 rounded-xl hover:bg-white/30 transition-all duration-200 disabled:opacity-50 active:scale-95 border border-white/30"
           >
             {isSigningIn ? "Signing in..." : "Sign In"}
           </button>
         </form>
         
-        <div className="mt-4 p-3 bg-white/10 rounded-lg">
-          <p className="text-xs text-white/90 text-center">
-            Demo Credentials: Username: <span className="font-mono font-bold">TB</span> | Password: <span className="font-mono font-bold">123456</span>
-          </p>
-        </div>
-        
-        <div className="mt-4 text-xs text-white/70">
+        <div className="mt-6 text-xs text-white/70 font-medium">
           <p>By signing in, you agree to our Terms of Service and Privacy Policy</p>
         </div>
       </div>

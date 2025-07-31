@@ -10,7 +10,14 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
-**July 31, 2025 - Complete Google OAuth Removal & PDF Support**
+**July 31, 2025 - Complete iOS 26 Beta Redesign & Google OAuth Removal**
+- ✅ **COMPLETE iOS 26 beta redesign with cutting-edge styling**
+- ✅ App rebranded from "ReceiptTracker" to "Expenses" throughout
+- ✅ Advanced glassmorphism and dynamic materials implementation
+- ✅ iOS 26 typography using SF Pro Display font family
+- ✅ Enhanced backdrop blur effects and gradient overlays
+- ✅ Modern rounded corners (2xl) with sophisticated shadow systems
+- ✅ 3D floating action buttons with haptic-style animations
 - ✅ **COMPLETE Google OAuth removal from entire codebase**
 - ✅ Implemented simple username/password authentication system
 - ✅ Created hardcoded login: Username "TB", Password "123456"
@@ -26,6 +33,7 @@ Preferred communication style: Simple, everyday language.
 - 🔧 Login endpoint: POST /api/auth/login with username/password
 - 🔧 Delete endpoint: DELETE /api/receipts/:id with user ownership verification
 - 📝 **All Google OAuth legacy code completely removed**
+- 📝 **iOS 26 beta design language fully implemented**
 
 ## System Architecture
 
