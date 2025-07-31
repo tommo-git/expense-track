@@ -92,6 +92,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test login for development
+  app.post("/api/auth/test-login", async (req, res) => {
+    try {
+      const { email, name } = req.body;
+      
+      // Create test user in storage
+      const user = await storage.createUser({
+        email,
+        displayName: name,
+        googleSub: 'test-user-sub'
+      });
+      
+      // Create session token
+      const sessionId = await createUserSession(user.id, 'test-refresh-token');
+      
+      res.cookie("session_id", sessionId, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+      });
+      
+      res.json({ user: { id: user.id, email: user.email, displayName: user.displayName } });
+    } catch (error) {
+      console.error('Test login error:', error);
+      res.status(500).json({ error: 'Test login failed' });
+    }
+  });
+
   // Receipt routes
   app.post("/api/receipts", requireAuth, upload.single('image'), async (req: AuthenticatedRequest, res) => {
     try {
