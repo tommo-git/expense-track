@@ -2,7 +2,7 @@ import { OAuth2Client } from "google-auth-library";
 import { storage } from "../storage";
 import { randomBytes } from "crypto";
 
-const redirectUri = process.env.GOOGLE_REDIRECT_URI || `https://${process.env.REPL_SLUG || 'localhost'}.${process.env.REPLIT_DEV_DOMAIN || 'replit.app'}/api/auth/google/callback`;
+const redirectUri = process.env.GOOGLE_REDIRECT_URI || `https://${process.env.REPLIT_DEV_DOMAIN || 'localhost:5000'}/api/auth/google/callback`;
 
 const client = new OAuth2Client(
   process.env.GOOGLE_CLIENT_ID,
@@ -95,6 +95,8 @@ export async function createUserSession(userId: string, refreshToken: string): P
 }
 
 export function getGoogleOAuthUrl(): string {
+  console.log("OAuth redirect URI:", redirectUri);
+  
   return client.generateAuthUrl({
     access_type: "offline",
     scope: ["profile", "email"],

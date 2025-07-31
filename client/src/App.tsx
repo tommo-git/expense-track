@@ -17,14 +17,14 @@ function AppContent() {
     );
   }
 
+  if (!user) {
+    return <MinimalApp />;
+  }
+
   return (
     <Switch>
-      <Route path="/dashboard">
-        {user ? <Dashboard /> : <MinimalApp />}
-      </Route>
-      <Route path="/">
-        {user ? <Dashboard /> : <MinimalApp />}
-      </Route>
+      <Route path="/dashboard" component={Dashboard} />
+      <Route path="/" component={Dashboard} />
     </Switch>
   );
 }
