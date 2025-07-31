@@ -21,19 +21,11 @@ export default function BottomNav() {
       path: "/weeks",
       icon: "fas fa-calendar-week", 
       label: "Weeks",
-      onClick: () => {
-        // TODO: Implement weeks view
-        console.log("Navigate to weeks");
-      }
     },
     {
       path: "/stats",
       icon: "fas fa-chart-bar",
-      label: "Stats", 
-      onClick: () => {
-        // TODO: Implement stats view
-        console.log("Navigate to stats");
-      }
+      label: "Stats",
     },
     {
       path: "/export",

@@ -633,6 +633,106 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get list of available weeks for user
+  app.get("/api/weeks/list", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const receipts = await storage.getReceiptsByUser(userId);
+      
+      // Extract unique weeks and sort them
+      const weeks = Array.from(new Set(receipts.map(r => r.isoWeek)))
+        .sort((a, b) => b.localeCompare(a)); // Most recent first
+      
+      res.json(weeks);
+    } catch (error) {
+      console.error("Get weeks list error:", error);
+      res.status(500).json({ error: "Failed to fetch weeks list" });
+    }
+  });
+
+  // Statistics endpoint
+  app.get("/api/stats", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { range = 'month' } = req.query;
+      
+      // Calculate date range based on parameter
+      const now = new Date();
+      let startDate = new Date();
+      
+      switch (range) {
+        case 'week':
+          startDate.setDate(now.getDate() - 7);
+          break;
+        case 'month':
+          startDate.setMonth(now.getMonth() - 1);
+          break;
+        case 'quarter':
+          startDate.setMonth(now.getMonth() - 3);
+          break;
+        case 'year':
+          startDate.setFullYear(now.getFullYear() - 1);
+          break;
+        default:
+          startDate.setMonth(now.getMonth() - 1);
+      }
+      
+      // Get all receipts for user
+      const allReceipts = await storage.getReceiptsByUser(userId);
+      
+      // Filter receipts by date range
+      const receipts = allReceipts.filter(receipt => {
+        const receiptDate = new Date(receipt.date);
+        return receiptDate >= startDate && receiptDate <= now;
+      });
+      
+      // Calculate statistics
+      const totalSpent = receipts.reduce((sum, r) => sum + parseFloat(r.gross), 0);
+      const totalReceipts = receipts.length;
+      const averageSpent = totalReceipts > 0 ? totalSpent / totalReceipts : 0;
+      
+      // Category breakdown
+      const categoryBreakdown = receipts.reduce((acc, r) => {
+        acc[r.category] = (acc[r.category] || 0) + parseFloat(r.gross);
+        return acc;
+      }, {} as Record<string, number>);
+      
+      // Weekly data for trends
+      const weeklyData: { week: string; total: number; count: number }[] = [];
+      const weekTotals = receipts.reduce((acc, r) => {
+        const week = r.isoWeek;
+        if (!acc[week]) {
+          acc[week] = { total: 0, count: 0 };
+        }
+        acc[week].total += parseFloat(r.gross);
+        acc[week].count += 1;
+        return acc;
+      }, {} as Record<string, { total: number; count: number }>);
+      
+      Object.entries(weekTotals)
+        .sort(([a], [b]) => b.localeCompare(a)) // Most recent first
+        .slice(0, 8) // Last 8 weeks
+        .forEach(([week, data]) => {
+          weeklyData.push({
+            week: week.split('-W')[1], // Just the week number
+            total: data.total,
+            count: data.count
+          });
+        });
+      
+      res.json({
+        totalSpent,
+        totalReceipts,
+        averageSpent,
+        categoryBreakdown,
+        weeklyData
+      });
+    } catch (error) {
+      console.error("Get stats error:", error);
+      res.status(500).json({ error: "Failed to fetch statistics" });
+    }
+  });
+
   // Helper function to update workbook
   async function updateWorkbook(userId: string, isoWeek: string) {
     try {

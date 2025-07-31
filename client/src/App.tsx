@@ -3,6 +3,8 @@ import { Route, Switch } from "wouter";
 import { useAuth } from "./hooks/use-auth";
 import MinimalApp from "./minimal-app";
 import Dashboard from "./pages/dashboard";
+import StatsPage from "./pages/stats";
+import WeeksPage from "./pages/weeks";
 import { Toaster } from "@/components/ui/toaster";
 import { queryClient } from "@/lib/queryClient";
 
@@ -25,6 +27,8 @@ function AppContent() {
   return (
     <Switch>
       <Route path="/dashboard" component={Dashboard} />
+      <Route path="/stats" component={StatsPage} />
+      <Route path="/weeks" component={WeeksPage} />
       <Route path="/" component={Dashboard} />
     </Switch>
   );
