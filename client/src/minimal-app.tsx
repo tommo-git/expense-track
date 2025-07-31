@@ -32,8 +32,8 @@ export default function MinimalApp() {
       });
 
       if (response.ok) {
-        // Force a page reload to trigger auth state refresh
-        window.location.reload();
+        // Redirect to dashboard instead of reloading
+        window.location.href = '/dashboard';
       } else {
         alert('Test login failed. Check console for details.');
         setIsSigningIn(false);

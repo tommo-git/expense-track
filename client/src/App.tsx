@@ -9,8 +9,6 @@ import { queryClient } from "@/lib/queryClient";
 function AppContent() {
   const { user, isLoading } = useAuth();
 
-
-
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-600 to-purple-700">
@@ -19,14 +17,14 @@ function AppContent() {
     );
   }
 
-  if (!user) {
-    return <MinimalApp />;
-  }
-
   return (
     <Switch>
-      <Route path="/dashboard" component={Dashboard} />
-      <Route path="/" component={Dashboard} />
+      <Route path="/dashboard">
+        {user ? <Dashboard /> : <MinimalApp />}
+      </Route>
+      <Route path="/">
+        {user ? <Dashboard /> : <MinimalApp />}
+      </Route>
     </Switch>
   );
 }
