@@ -34,7 +34,7 @@ export function useAuth() {
 
   const signInWithGoogle = useMutation({
     mutationFn: async (code: string) => {
-      const response = await apiRequest("POST", "/api/auth/google/callback", { code });
+      const response = await apiRequest("GET", `/api/auth/google/callback?code=${code}`);
       return response.json();
     },
     onSuccess: (data) => {

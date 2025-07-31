@@ -10,6 +10,7 @@ export default function MinimalApp() {
         credentials: "include",
       });
       const { url } = await response.json();
+      // Redirect to Google OAuth - this will eventually redirect back to /api/auth/google/callback
       window.location.href = url;
     } catch (error) {
       console.error("Google auth URL error:", error);
