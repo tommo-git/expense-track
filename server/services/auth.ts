@@ -2,7 +2,11 @@ import { OAuth2Client } from "google-auth-library";
 import { storage } from "../storage";
 import { randomBytes } from "crypto";
 
-const redirectUri = process.env.GOOGLE_REDIRECT_URI || `https://${process.env.REPLIT_DEV_DOMAIN || 'localhost:5000'}/api/auth/google/callback`;
+// Force the correct redirect URI format for Replit
+const redirectUri = process.env.GOOGLE_REDIRECT_URI || 
+  (process.env.REPLIT_DEV_DOMAIN 
+    ? `https://${process.env.REPLIT_DEV_DOMAIN}/api/auth/google/callback`
+    : 'http://localhost:5000/api/auth/google/callback');
 
 const client = new OAuth2Client(
   process.env.GOOGLE_CLIENT_ID,

@@ -117,6 +117,7 @@ export default function MinimalApp() {
               <div className="text-xs text-white/80 font-mono break-all bg-black/20 p-2 rounded">
                 https://d968082c-e7aa-45eb-a418-058a529b042c-00-5h4pwnjpwf2e.riker.replit.dev/api/auth/google/callback
               </div>
+              <p className="text-xs text-red-300 mt-2">⚠️ Make sure you add the URI exactly as shown above (no "workspace." prefix)</p>
               <p className="text-xs text-white/80">5. Save changes</p>
             </div>
           </div>
