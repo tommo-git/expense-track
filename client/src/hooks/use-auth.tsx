@@ -1,6 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { queryClient, getQueryFn } from "@/lib/queryClient";
-import { apiRequest } from "@/lib/queryClient";
+import { queryClient, getQueryFn, apiRequest } from "@/lib/queryClient";
 
 interface User {
   id: string;
@@ -27,28 +26,10 @@ export function useAuth() {
     },
   });
 
-  const getGoogleAuthUrl = async () => {
-    const response = await apiRequest("GET", "/api/auth/google/url");
-    return response.json();
-  };
-
-  const signInWithGoogle = useMutation({
-    mutationFn: async (code: string) => {
-      const response = await apiRequest("GET", `/api/auth/google/callback?code=${code}`);
-      return response.json();
-    },
-    onSuccess: (data) => {
-      queryClient.setQueryData(["/api/auth/me"], data);
-    },
-  });
-
   return {
     user,
     isLoading,
     signOut: signOutMutation.mutate,
     isSigningOut: signOutMutation.isPending,
-    getGoogleAuthUrl,
-    signInWithGoogle: signInWithGoogle.mutate,
-    isSigningIn: signInWithGoogle.isPending,
   };
 }

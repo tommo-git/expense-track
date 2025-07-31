@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import { storage } from "./storage";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "./middleware/auth";
-import { verifyGoogleToken, exchangeCodeForTokens, createUserSession, getGoogleOAuthUrl } from "./services/auth";
+import { createUserSession, authenticateUser } from "./services/auth";
 import { extractReceiptData } from "./services/openai";
 import { createWeeklyWorkbook, getCurrentISOWeek, getISOWeek } from "./services/excel";
 import { insertReceiptSchema } from "@shared/schema";
@@ -74,63 +74,7 @@ async function extractImagesFromZip(zipBuffer: Buffer): Promise<Array<{filename:
 export async function registerRoutes(app: Express): Promise<Server> {
   app.use(cookieParser());
 
-  // Auth routes
-  app.get("/api/auth/google/url", (req, res) => {
-    const url = getGoogleOAuthUrl();
-    res.json({ url });
-  });
-
-  app.get("/api/auth/google/callback", async (req, res) => {
-    try {
-      const { code, error: authError } = req.query;
-      
-      // Check if Google sent an error
-      if (authError) {
-        console.error("Google auth error:", authError);
-        return res.redirect(`/?error=google_${authError}`);
-      }
-      
-      if (!code) {
-        console.error("No authorization code received");
-        return res.redirect('/?error=missing_code');
-      }
-
-      console.log("Exchanging code for tokens...");
-      const tokens = await exchangeCodeForTokens(code as string);
-      console.log("Got tokens, verifying...");
-      
-      const profile = await verifyGoogleToken(tokens.id_token);
-      console.log("Profile verified:", profile.email);
-
-      let user = await storage.getUserByGoogleSub(profile.sub);
-      
-      if (!user) {
-        console.log("Creating new user for:", profile.email);
-        user = await storage.createUser({
-          email: profile.email,
-          displayName: profile.name,
-          googleSub: profile.sub,
-        });
-      }
-
-      // Always create a session, even without refresh token for this flow
-      const sessionId = await createUserSession(user.id, tokens.refresh_token || 'google-session');
-      
-      res.cookie("session_id", sessionId, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-      });
-
-      console.log("Authentication successful, redirecting to dashboard");
-      // Redirect to dashboard after successful authentication
-      res.redirect('/dashboard');
-    } catch (error) {
-      console.error("Google auth callback error:", error);
-      res.redirect('/?error=auth_failed');
-    }
-  });
+  // Simple username/password authentication routes
 
   app.post("/api/auth/signout", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
@@ -160,22 +104,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { username, password } = req.body;
       
-      // Simple hardcoded authentication
-      if (username === 'TB' && password === '123456') {
+      const userId = await authenticateUser(username, password);
+      
+      if (userId) {
         // Try to find existing user or create
-        let user = await storage.getUserByEmail('tb@receipts.com');
+        let user = await storage.getUserByUsername('TB');
         
         if (!user) {
-          const uniqueGoogleSub = `simple-user-${Date.now()}`;
           user = await storage.createUser({
             email: 'tb@receipts.com',
             displayName: 'TB User',
-            googleSub: uniqueGoogleSub
+            username: 'TB'
           });
         }
         
-        // Create session token
-        const sessionId = await createUserSession(user.id, 'simple-login-token');
+        const sessionId = await createUserSession(user.id);
         
         res.cookie("session_id", sessionId, {
           httpOnly: true,

@@ -8,7 +8,7 @@ export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").notNull().unique(),
   displayName: text("display_name").notNull(),
-  googleSub: text("google_sub").notNull().unique(),
+  username: text("username").notNull().unique(), // Simple username field instead of googleSub
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

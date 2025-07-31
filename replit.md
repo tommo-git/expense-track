@@ -10,20 +10,22 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
-**July 31, 2025 - Simple Username/Password Authentication & PDF Invoice Support**
+**July 31, 2025 - Complete Google OAuth Removal & PDF Support**
+- ✅ **COMPLETE Google OAuth removal from entire codebase**
 - ✅ Implemented simple username/password authentication system
 - ✅ Created hardcoded login: Username "TB", Password "123456"
-- ✅ Multiple image upload functionality implemented (up to 20 images)
+- ✅ Updated database schema: removed google_sub, added username field
+- ✅ Removed google-auth-library dependency completely
+- ✅ Cleaned all Google OAuth routes and auth functions
+- ✅ Fixed PDF processing with GraphicsMagick/ImageMagick system dependencies
+- ✅ Multiple image upload functionality (up to 20 images)
 - ✅ ZIP file upload support with automatic image extraction
-- ✅ **NEW: PDF invoice upload support with automatic conversion to images**
-- ✅ Enhanced UI with triple upload options: Images, PDF Invoices, ZIP Archive
-- ✅ PDF processing service using pdf2pic for image conversion
-- ✅ OCR processing for PDF invoices through OpenAI Vision API
-- ✅ **NEW: Receipt deletion functionality with confirmation dialog**
+- ✅ PDF invoice upload support with automatic conversion to images
+- ✅ Receipt deletion functionality with confirmation dialog
 - ✅ Session management with secure cookie authentication
 - 🔧 Login endpoint: POST /api/auth/login with username/password
 - 🔧 Delete endpoint: DELETE /api/receipts/:id with user ownership verification
-- 📝 Removed complex Google OAuth in favor of simple authentication
+- 📝 **All Google OAuth legacy code completely removed**
 
 ## System Architecture
 
@@ -53,7 +55,7 @@ Preferred communication style: Simple, everyday language.
 ### Backend Architecture
 - **Framework**: Express.js with TypeScript
 - **Database ORM**: Drizzle with PostgreSQL
-- **Authentication**: Google OAuth 2.0 with session-based auth
+- **Authentication**: Simple username/password with session-based auth
 - **File Upload**: Multer for multipart form handling
 - **API Design**: RESTful endpoints with consistent error handling
 
@@ -64,7 +66,7 @@ users: {
   id: uuid (primary key)
   email: string (unique)
   displayName: string
-  googleSub: string (unique)
+  username: string (unique)
   createdAt: timestamp
 }
 
