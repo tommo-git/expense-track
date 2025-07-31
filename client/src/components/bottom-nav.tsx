@@ -55,22 +55,22 @@ export default function BottomNav() {
   };
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-receipt-surface border-t border-gray-200 z-40 bottom-nav">
-      <div className="max-w-md mx-auto grid grid-cols-4">
+    <nav className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-2xl border-t border-gray-200/40 z-40 bottom-nav" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif' }}>
+      <div className="max-w-md mx-auto grid grid-cols-4 px-2 py-1">
         {navItems.map((item) => {
           const isActive = location === item.path;
           return (
             <Button
               key={item.path}
               variant="ghost"
-              className={`flex flex-col items-center py-3 h-auto rounded-none ${
+              className={`flex flex-col items-center py-3 h-auto rounded-2xl mx-1 transition-all duration-200 ${
                 isActive 
-                  ? "text-receipt-primary" 
-                  : "text-receipt-text-secondary hover:text-receipt-primary"
+                  ? "text-blue-600 bg-blue-50/80" 
+                  : "text-gray-600 hover:text-blue-600 hover:bg-gray-50/80"
               }`}
               onClick={() => handleNavClick(item)}
             >
-              <i className={`${item.icon} text-xl mb-1`}></i>
+              <i className={`${item.icon} text-lg mb-1`}></i>
               <span className="text-xs font-medium">{item.label}</span>
             </Button>
           );
