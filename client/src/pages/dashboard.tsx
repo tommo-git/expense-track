@@ -148,8 +148,9 @@ export default function DashboardPage() {
 
   const deleteReceiptMutation = useMutation({
     mutationFn: async (receiptId: string) => {
-      const response = await apiRequest(`/api/receipts/${receiptId}`, {
+      const response = await fetch(`/api/receipts/${receiptId}`, {
         method: 'DELETE',
+        credentials: 'include',
       });
       if (!response.ok) throw new Error('Delete failed');
       return response.json();
