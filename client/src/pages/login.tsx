@@ -1,13 +1,13 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
 export default function LoginPage() {
-  const { getGoogleAuthUrl, signInWithGoogle, isSigningIn } = useAuth();
   const { toast } = useToast();
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const [isSigningIn, setIsSigningIn] = useState(false);
 
   useEffect(() => {
     // Handle OAuth callback
@@ -28,8 +28,12 @@ export default function LoginPage() {
 
     if (code) {
       setIsRedirecting(true);
-      signInWithGoogle(code, {
-        onError: (error) => {
+      // Handle sign in with code
+      apiRequest("POST", "/api/auth/google/callback", { code })
+        .then(() => {
+          window.location.href = "/"; // Redirect to dashboard
+        })
+        .catch((error) => {
           console.error("Sign in error:", error);
           toast({
             title: "Authentication Failed",
@@ -39,18 +43,17 @@ export default function LoginPage() {
           setIsRedirecting(false);
           // Clean up URL
           window.history.replaceState({}, document.title, window.location.pathname);
-        },
-        onSuccess: () => {
-          // Clean up URL
-          window.history.replaceState({}, document.title, window.location.pathname);
-        }
-      });
+        });
     }
-  }, [signInWithGoogle, toast]);
+  }, [toast]);
 
   const handleGoogleSignIn = async () => {
     try {
-      const { url } = await getGoogleAuthUrl();
+      setIsSigningIn(true);
+      const response = await fetch("/api/auth/google/url", {
+        credentials: "include",
+      });
+      const { url } = await response.json();
       window.location.href = url;
     } catch (error) {
       console.error("Google auth URL error:", error);
@@ -59,6 +62,7 @@ export default function LoginPage() {
         description: "Failed to initiate Google sign in. Please try again.",
         variant: "destructive",
       });
+      setIsSigningIn(false);
     }
   };
 

@@ -21,19 +21,19 @@ export default function CameraModal({ isOpen, onClose, onCapture, onSelectFromGa
     capturePhoto,
     switchCamera,
     toggleFlash,
-    startCamera,
-    stopCamera,
+    openCamera,
+    closeCamera,
   } = useCamera();
 
   useEffect(() => {
     if (isOpen) {
-      startCamera();
+      openCamera();
     } else {
-      stopCamera();
+      closeCamera();
     }
     
-    return () => stopCamera();
-  }, [isOpen, startCamera, stopCamera]);
+    return () => closeCamera();
+  }, [isOpen, openCamera, closeCamera]);
 
   useEffect(() => {
     if (error) {

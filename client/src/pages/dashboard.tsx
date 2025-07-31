@@ -16,7 +16,10 @@ interface Receipt {
   merchant: string;
   date: string;
   time: string;
+  net: string;
+  vat: string;
   gross: string;
+  currency: string;
   category: string;
   status: "processing" | "processed" | "failed";
   imgUrl: string;

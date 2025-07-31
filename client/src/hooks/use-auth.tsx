@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
+import { queryClient, getQueryFn } from "@/lib/queryClient";
 import { apiRequest } from "@/lib/queryClient";
 
 interface User {
@@ -11,8 +11,13 @@ interface User {
 export function useAuth() {
   const { data: user, isLoading } = useQuery<User | null>({
     queryKey: ["/api/auth/me"],
+    queryFn: getQueryFn({ on401: "returnNull" }),
     retry: false,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnMount: true, // Allow initial mount check
+    refetchOnReconnect: false,
+    refetchInterval: false, // Explicitly disable automatic refetching
   });
 
   const signOutMutation = useMutation({

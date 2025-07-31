@@ -2,10 +2,12 @@ import { OAuth2Client } from "google-auth-library";
 import { storage } from "../storage";
 import { randomBytes } from "crypto";
 
+const redirectUri = process.env.GOOGLE_REDIRECT_URI || `https://${process.env.REPL_SLUG || 'localhost'}.replit.app/api/auth/google/callback`;
+
 const client = new OAuth2Client(
   process.env.GOOGLE_CLIENT_ID,
   process.env.GOOGLE_CLIENT_SECRET,
-  process.env.GOOGLE_REDIRECT_URI
+  redirectUri
 );
 
 export interface GoogleTokens {
@@ -83,7 +85,6 @@ export async function createUserSession(userId: string, refreshToken: string): P
   expiresAt.setDate(expiresAt.getDate() + 30); // 30 days
 
   await storage.createSession({
-    id: sessionId,
     userId,
     refreshToken,
     expiresAt,

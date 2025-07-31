@@ -127,7 +127,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         const receiptData = await extractReceiptData(base64Image);
         
-        receipt = await storage.updateReceipt(receipt.id, {
+        const updatedReceipt = await storage.updateReceipt(receipt.id, {
           merchant: receiptData.merchant,
           date: receiptData.date,
           time: receiptData.time,
@@ -138,6 +138,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           category: receiptData.category,
           status: receiptData.confidence >= 0.8 ? "processed" : "failed",
         });
+        if (updatedReceipt) {
+          receipt = updatedReceipt;
+        }
 
         // Update workbook
         await updateWorkbook(userId, isoWeek);

@@ -96,7 +96,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteReceipt(id: string): Promise<boolean> {
     const result = await db.delete(receipts).where(eq(receipts.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Workbooks
@@ -146,12 +146,12 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSession(id: string): Promise<boolean> {
     const result = await db.delete(userSessions).where(eq(userSessions.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   async deleteUserSessions(userId: string): Promise<boolean> {
     const result = await db.delete(userSessions).where(eq(userSessions.userId, userId));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 }
 

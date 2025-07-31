@@ -20,9 +20,9 @@ export const receipts = pgTable("receipts", {
   merchant: text("merchant").notNull(),
   date: text("date").notNull(), // ISO date string
   time: text("time").notNull(), // HH:MM format
-  net: decimal("net", { precision: 10, scale: 2 }).notNull(),
-  vat: decimal("vat", { precision: 10, scale: 2 }).notNull(),
-  gross: decimal("gross", { precision: 10, scale: 2 }).notNull(),
+  net: text("net").notNull(),
+  vat: text("vat").notNull(),
+  gross: text("gross").notNull(),
   currency: text("currency").notNull().default("GBP"),
   category: text("category").notNull(), // meals, travel, parking, accommodation, other
   status: text("status").notNull().default("processed"), // processing, processed, failed
