@@ -1,9 +1,9 @@
-import { useState } from "react";
-import { X, Upload, FileImage, Archive, FileText, Loader2 } from "lucide-react";
+import { useState, useRef } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
+import { Progress } from "@/components/ui/progress";
+import { Upload, X, FileImage, Archive } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 interface MultipleUploadModalProps {
   isOpen: boolean;
@@ -11,108 +11,67 @@ interface MultipleUploadModalProps {
 }
 
 export default function MultipleUploadModal({ isOpen, onClose }: MultipleUploadModalProps) {
-  const [dragActive, setDragActive] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
-  const [uploadType, setUploadType] = useState<'images' | 'zip' | 'pdf'>('images');
-  const { toast } = useToast();
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
 
   const uploadMutation = useMutation({
-    mutationFn: async (formData: FormData) => {
-      const endpoint = uploadType === 'zip' ? '/api/receipts/zip' : '/api/receipts/multiple';
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        body: formData,
-        credentials: 'include',
-      });
-      if (!response.ok) throw new Error('Upload failed');
-      return response.json();
+    mutationFn: async (files: File[]) => {
+      const formData = new FormData();
+      
+      // Check if we have a single zip file
+      if (files.length === 1 && files[0].type === 'application/zip') {
+        formData.append('zipfile', files[0]);
+        
+        const response = await fetch('/api/receipts/zip', {
+          method: 'POST',
+          body: formData,
+        });
+        
+        if (!response.ok) throw new Error('Upload failed');
+        return response.json();
+      } else {
+        // Multiple individual files
+        files.forEach(file => {
+          formData.append('images', file);
+        });
+        
+        const response = await fetch('/api/receipts/multiple', {
+          method: 'POST',
+          body: formData,
+        });
+        
+        if (!response.ok) throw new Error('Upload failed');
+        return response.json();
+      }
     },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/weeks'] });
-      toast({
-        title: "Upload Successful",
-        description: data.message,
-      });
-      onClose();
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/weeks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/receipts"] });
       setSelectedFiles([]);
+      setUploadProgress(0);
+      onClose();
     },
-    onError: (error: any) => {
-      toast({
-        title: "Upload Failed",
-        description: error.message || "Failed to upload files",
-        variant: "destructive",
-      });
-    }
+    onError: (error) => {
+      console.error('Upload error:', error);
+      alert('Upload failed. Please try again.');
+    },
   });
 
-  const handleDrag = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    const validFiles = files.filter(file => 
+      file.type.startsWith('image/') || 
+      file.type === 'application/pdf' ||
+      file.type === 'application/zip'
+    );
+    
+    if (validFiles.length !== files.length) {
+      alert('Some files were rejected. Only images, PDFs, and ZIP files are allowed.');
     }
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-
-    const files = Array.from(e.dataTransfer.files);
-    handleFiles(files);
-  };
-
-  const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const files = Array.from(e.target.files);
-      handleFiles(files);
-    }
-  };
-
-  const handleFiles = (files: File[]) => {
-    if (uploadType === 'zip') {
-      const zipFiles = files.filter(file => 
-        file.type === 'application/zip' || 
-        file.type === 'application/x-zip-compressed' ||
-        file.name.toLowerCase().endsWith('.zip')
-      );
-      if (zipFiles.length > 0) {
-        setSelectedFiles([zipFiles[0]]); // Only one zip file at a time
-      } else {
-        toast({
-          title: "Invalid File Type",
-          description: "Please select a ZIP file",
-          variant: "destructive",
-        });
-      }
-    } else if (uploadType === 'pdf') {
-      const pdfFiles = files.filter(file => 
-        file.type === 'application/pdf' ||
-        file.name.toLowerCase().endsWith('.pdf')
-      );
-      if (pdfFiles.length > 0) {
-        setSelectedFiles(pdfFiles.slice(0, 5)); // Max 5 PDF files
-      } else {
-        toast({
-          title: "Invalid File Type",
-          description: "Please select PDF files",
-          variant: "destructive",
-        });
-      }
-    } else {
-      const imageFiles = files.filter(file => file.type.startsWith('image/'));
-      if (imageFiles.length > 0) {
-        setSelectedFiles(prev => [...prev, ...imageFiles].slice(0, 20)); // Max 20 images
-      } else {
-        toast({
-          title: "Invalid File Type",
-          description: "Please select image files",
-          variant: "destructive",
-        });
-      }
-    }
+    
+    setSelectedFiles(validFiles);
   };
 
   const removeFile = (index: number) => {
@@ -121,139 +80,73 @@ export default function MultipleUploadModal({ isOpen, onClose }: MultipleUploadM
 
   const handleUpload = () => {
     if (selectedFiles.length === 0) return;
-
-    const formData = new FormData();
     
-    if (uploadType === 'zip') {
-      formData.append('zipfile', selectedFiles[0]);
-    } else if (uploadType === 'pdf') {
-      selectedFiles.forEach(file => {
-        formData.append('images', file); // Backend expects 'images' for all file types
-      });
+    setUploadProgress(10);
+    uploadMutation.mutate(selectedFiles);
+  };
+
+  const getFileIcon = (file: File) => {
+    if (file.type === 'application/zip') {
+      return <Archive size={24} className="text-purple-600" />;
+    } else if (file.type === 'application/pdf') {
+      return <FileImage size={24} className="text-red-600" />;
     } else {
-      selectedFiles.forEach(file => {
-        formData.append('images', file);
-      });
+      return <FileImage size={24} className="text-blue-600" />;
     }
-
-    uploadMutation.mutate(formData);
   };
 
-  const handleTypeChange = (type: 'images' | 'zip' | 'pdf') => {
-    setUploadType(type);
-    setSelectedFiles([]);
+  const formatFileSize = (bytes: number) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
-
-  if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-lg w-full max-w-2xl max-h-[90vh] overflow-hidden">
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-            Upload Multiple Receipts
-          </h2>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            <X size={20} />
-          </Button>
-        </div>
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="bg-white/95 backdrop-blur-xl border-gray-200/50 rounded-2xl max-w-md mx-auto max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-gray-900 font-semibold">Upload Multiple Receipts</DialogTitle>
+        </DialogHeader>
 
-        <div className="p-6 space-y-6">
-          {/* Upload Type Selection */}
-          <div className="flex gap-2">
-            <Button
-              variant={uploadType === 'images' ? 'default' : 'outline'}
-              onClick={() => handleTypeChange('images')}
-              className="flex-1 text-sm"
-            >
-              <FileImage size={16} className="mr-1" />
-              Images
-            </Button>
-            <Button
-              variant={uploadType === 'pdf' ? 'default' : 'outline'}
-              onClick={() => handleTypeChange('pdf')}
-              className="flex-1 text-sm"
-            >
-              <FileText size={16} className="mr-1" />
-              PDF Invoices
-            </Button>
-            <Button
-              variant={uploadType === 'zip' ? 'default' : 'outline'}
-              onClick={() => handleTypeChange('zip')}
-              className="flex-1 text-sm"
-            >
-              <Archive size={16} className="mr-1" />
-              ZIP Archive
-            </Button>
-          </div>
-
-          {/* Upload Area */}
-          <div
-            className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
-              dragActive
-                ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                : 'border-gray-300 dark:border-gray-600'
-            }`}
-            onDragEnter={handleDrag}
-            onDragLeave={handleDrag}
-            onDragOver={handleDrag}
-            onDrop={handleDrop}
+        <div className="space-y-4">
+          {/* File Selection */}
+          <div 
+            className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-400 transition-colors"
+            onClick={() => fileInputRef.current?.click()}
           >
-            <Upload size={48} className="mx-auto mb-4 text-gray-400" />
-            <p className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-              {uploadType === 'zip' ? 'Drop a ZIP file here' : 
-               uploadType === 'pdf' ? 'Drop PDF invoices here' : 
-               'Drop multiple images here'}
+            <Upload size={48} className="mx-auto text-gray-400 mb-4" />
+            <p className="text-gray-600 font-medium mb-2">Drop files here or click to browse</p>
+            <p className="text-sm text-gray-500">
+              Supports images, PDFs, and ZIP archives (max 20 files)
             </p>
-            <p className="text-gray-500 dark:text-gray-400 mb-4">
-              {uploadType === 'zip' 
-                ? 'or click to select a ZIP file containing receipt images'
-                : uploadType === 'pdf'
-                ? 'or click to select PDF invoice files (max 5)'
-                : 'or click to select multiple receipt images (max 20)'
-              }
-            </p>
-            <input
-              type="file"
-              multiple={uploadType !== 'zip'}
-              accept={uploadType === 'zip' ? '.zip,application/zip' : 
-                     uploadType === 'pdf' ? '.pdf,application/pdf' :
-                     'image/*'}
-              onChange={handleFileInput}
-              className="hidden"
-              id="file-upload"
-            />
-            <Button asChild variant="outline">
-              <label htmlFor="file-upload" className="cursor-pointer">
-                Choose Files
-              </label>
-            </Button>
           </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept="image/*,.pdf,.zip"
+            onChange={handleFileSelect}
+            className="hidden"
+          />
 
           {/* Selected Files */}
           {selectedFiles.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="font-medium text-gray-900 dark:text-white">
-                Selected Files ({selectedFiles.length})
-              </h3>
-              <div className="max-h-40 overflow-y-auto space-y-2">
+            <div className="space-y-2">
+              <h3 className="font-medium text-gray-900">Selected Files ({selectedFiles.length})</h3>
+              <div className="max-h-48 overflow-y-auto space-y-2">
                 {selectedFiles.map((file, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded-lg"
-                  >
+                  <div key={index} className="flex items-center justify-between bg-gray-50 rounded-xl p-3">
                     <div className="flex items-center space-x-3">
-                      {uploadType === 'zip' ? (
-                        <Archive size={20} className="text-gray-500" />
-                      ) : (
-                        <FileImage size={20} className="text-gray-500" />
-                      )}
+                      {getFileIcon(file)}
                       <div>
-                        <p className="font-medium text-gray-900 dark:text-white">
+                        <p className="text-sm font-medium text-gray-900 truncate max-w-40">
                           {file.name}
                         </p>
-                        <p className="text-sm text-gray-500">
-                          {(file.size / 1024 / 1024).toFixed(2)} MB
+                        <p className="text-xs text-gray-500">
+                          {formatFileSize(file.size)}
                         </p>
                       </div>
                     </div>
@@ -261,6 +154,7 @@ export default function MultipleUploadModal({ isOpen, onClose }: MultipleUploadM
                       variant="ghost"
                       size="sm"
                       onClick={() => removeFile(index)}
+                      className="text-red-500 hover:text-red-700 hover:bg-red-50 rounded-full w-8 h-8 p-0"
                     >
                       <X size={16} />
                     </Button>
@@ -270,46 +164,37 @@ export default function MultipleUploadModal({ isOpen, onClose }: MultipleUploadM
             </div>
           )}
 
-          {/* Upload Button */}
-          <div className="flex gap-3">
+          {/* Upload Progress */}
+          {uploadMutation.isPending && (
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">Uploading files...</span>
+                <span className="text-gray-600">{uploadProgress}%</span>
+              </div>
+              <Progress value={uploadProgress} className="h-2" />
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex space-x-3 pt-4">
+            <Button
+              variant="outline"
+              onClick={onClose}
+              disabled={uploadMutation.isPending}
+              className="flex-1 rounded-xl"
+            >
+              Cancel
+            </Button>
             <Button
               onClick={handleUpload}
               disabled={selectedFiles.length === 0 || uploadMutation.isPending}
-              className="flex-1"
+              className="flex-1 bg-blue-600 hover:bg-blue-700 text-white rounded-xl"
             >
-              {uploadMutation.isPending ? (
-                <>
-                  <Loader2 size={20} className="mr-2 animate-spin" />
-                  Processing...
-                </>
-              ) : (
-                <>
-                  <Upload size={20} className="mr-2" />
-                  Upload {selectedFiles.length} {uploadType === 'zip' ? 'Archive' : 'Images'}
-                </>
-              )}
+              {uploadMutation.isPending ? 'Uploading...' : `Upload ${selectedFiles.length} File${selectedFiles.length !== 1 ? 's' : ''}`}
             </Button>
-            <Button variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-          </div>
-
-          {/* Help Text */}
-          <div className="text-sm text-gray-500 dark:text-gray-400">
-            {uploadType === 'zip' ? (
-              <p>
-                ZIP files should contain receipt images (JPG, PNG, GIF, WebP). 
-                All images will be extracted and processed automatically.
-              </p>
-            ) : (
-              <p>
-                Select up to 20 receipt images. Each image will be processed with OCR 
-                to extract receipt data automatically.
-              </p>
-            )}
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

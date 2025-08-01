@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Route, Switch } from "wouter";
 import { useAuth } from "./hooks/use-auth";
 import MinimalApp from "./minimal-app";
-import Dashboard from "./pages/dashboard";
+import Dashboard from "./pages/dashboard-clean";
 import StatsPage from "./pages/stats";
 import WeeksPage from "./pages/weeks";
 import { Toaster } from "@/components/ui/toaster";

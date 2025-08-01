@@ -1,175 +1,173 @@
-import { useEffect } from "react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { useCamera } from "@/hooks/use-camera";
-import { useToast } from "@/hooks/use-toast";
+import { X, Camera, RotateCcw, Upload } from "lucide-react";
 
 interface CameraModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCapture: (file: File) => void;
+  onCapture: (imageData: string) => void;
   onSelectFromGallery: () => void;
 }
 
 export default function CameraModal({ isOpen, onClose, onCapture, onSelectFromGallery }: CameraModalProps) {
-  const { toast } = useToast();
-  const {
-    isStreaming,
-    error,
-    flashEnabled,
-    videoRef,
-    capturePhoto,
-    switchCamera,
-    toggleFlash,
-    openCamera,
-    closeCamera,
-  } = useCamera();
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment');
+  const [error, setError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
     if (isOpen) {
-      openCamera();
+      startCamera();
     } else {
-      closeCamera();
+      stopCamera();
     }
-    
-    return () => closeCamera();
-  }, [isOpen, openCamera, closeCamera]);
 
-  useEffect(() => {
-    if (error) {
-      toast({
-        title: "Camera Error",
-        description: error,
-        variant: "destructive",
-      });
-    }
-  }, [error, toast]);
+    return () => stopCamera();
+  }, [isOpen, facingMode]);
 
-  const handleCapture = async () => {
+  const startCamera = async () => {
     try {
-      const blob = await capturePhoto();
-      if (blob) {
-        const file = new File([blob], `receipt-${Date.now()}.jpg`, { type: 'image/jpeg' });
-        onCapture(file);
-      } else {
-        toast({
-          title: "Capture Failed",
-          description: "Failed to capture photo. Please try again.",
-          variant: "destructive",
-        });
-      }
-    } catch (error) {
-      console.error("Capture error:", error);
-      toast({
-        title: "Capture Failed",
-        description: "Failed to capture photo. Please try again.",
-        variant: "destructive",
+      setError(null);
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode },
+        audio: false,
       });
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        streamRef.current = stream;
+        setIsStreaming(true);
+      }
+    } catch (err) {
+      console.error('Camera error:', err);
+      setError('Unable to access camera. Please check permissions.');
     }
   };
 
-  const handleGallerySelect = () => {
-    onSelectFromGallery();
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    setIsStreaming(false);
+  };
+
+  const capturePhoto = () => {
+    if (!videoRef.current || !isStreaming) return;
+
+    const canvas = document.createElement('canvas');
+    const video = videoRef.current;
+    
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(video, 0, 0);
+      const imageData = canvas.toDataURL('image/jpeg', 0.8);
+      onCapture(imageData);
+      onClose();
+    }
+  };
+
+  const toggleCamera = () => {
+    setFacingMode(prev => prev === 'user' ? 'environment' : 'user');
+  };
+
+  const handleClose = () => {
+    stopCamera();
     onClose();
   };
 
   if (!isOpen) return null;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="p-0 max-w-full max-h-full h-screen w-screen bg-black border-0">
-        <div className="flex flex-col h-full">
-          {/* Header */}
-          <div className="flex items-center justify-between p-4 text-white z-10">
+    <div className="fixed inset-0 z-50 bg-black">
+      {/* Header */}
+      <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-4 bg-gradient-to-b from-black/50 to-transparent">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={handleClose}
+          className="text-white hover:bg-white/20 rounded-full w-10 h-10 p-0"
+        >
+          <X size={20} />
+        </Button>
+        
+        <h2 className="text-white font-semibold">Capture Receipt</h2>
+        
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={toggleCamera}
+          className="text-white hover:bg-white/20 rounded-full w-10 h-10 p-0"
+        >
+          <RotateCcw size={20} />
+        </Button>
+      </div>
+
+      {/* Camera View */}
+      <div className="relative w-full h-full flex items-center justify-center">
+        {error ? (
+          <div className="text-center text-white p-6">
+            <p className="mb-4">{error}</p>
             <Button
-              variant="ghost"
-              size="sm"
-              className="text-white hover:bg-white/20 p-2"
-              onClick={onClose}
+              onClick={onSelectFromGallery}
+              className="bg-blue-600 hover:bg-blue-700 text-white"
             >
-              <i className="fas fa-times text-2xl"></i>
-            </Button>
-            <h2 className="text-lg font-medium">Capture Receipt</h2>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-white hover:bg-white/20 p-2"
-              onClick={toggleFlash}
-            >
-              <i className={`fas fa-bolt text-lg ${flashEnabled ? 'text-yellow-400' : ''}`}></i>
-            </Button>
-          </div>
-          
-          {/* Camera View */}
-          <div className="flex-1 relative">
-            {error ? (
-              <div className="flex items-center justify-center h-full">
-                <div className="text-center text-white">
-                  <i className="fas fa-exclamation-triangle text-4xl mb-4"></i>
-                  <p className="text-lg mb-2">Camera Unavailable</p>
-                  <p className="text-sm text-white/80">{error}</p>
-                </div>
-              </div>
-            ) : (
-              <>
-                <video
-                  ref={videoRef}
-                  className="w-full h-full object-cover camera-stream"
-                  autoPlay
-                  playsInline
-                  muted
-                />
-                
-                {/* Camera Overlay */}
-                <div className="absolute inset-0 pointer-events-none camera-overlay">
-                  <div className="h-full flex items-center justify-center">
-                    <div className="w-80 h-48 border-2 border-white/50 rounded-lg relative">
-                      {/* Corner indicators */}
-                      <div className="absolute -top-2 -left-2 w-6 h-6 border-t-2 border-l-2 border-white"></div>
-                      <div className="absolute -top-2 -right-2 w-6 h-6 border-t-2 border-r-2 border-white"></div>
-                      <div className="absolute -bottom-2 -left-2 w-6 h-6 border-b-2 border-l-2 border-white"></div>
-                      <div className="absolute -bottom-2 -right-2 w-6 h-6 border-b-2 border-r-2 border-white"></div>
-                    </div>
-                  </div>
-                  <div className="absolute bottom-20 left-0 right-0 text-center">
-                    <p className="text-white text-sm">Position receipt within the frame</p>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-          
-          {/* Controls */}
-          <div className="p-6 flex items-center justify-center space-x-8">
-            <Button
-              variant="ghost"
-              size="lg"
-              className="w-12 h-12 bg-white/20 hover:bg-white/30 rounded-lg text-white"
-              onClick={handleGallerySelect}
-            >
-              <i className="fas fa-images text-xl"></i>
-            </Button>
-            
-            <Button
-              size="lg"
-              className="w-16 h-16 bg-white hover:bg-gray-100 text-receipt-primary rounded-full shadow-lg"
-              onClick={handleCapture}
-              disabled={!isStreaming}
-            >
-              <i className="fas fa-camera text-2xl"></i>
-            </Button>
-            
-            <Button
-              variant="ghost"
-              size="lg"
-              className="w-12 h-12 bg-white/20 hover:bg-white/30 rounded-lg text-white"
-              onClick={switchCamera}
-            >
-              <i className="fas fa-sync-alt text-xl"></i>
+              <Upload size={18} className="mr-2" />
+              Select from Gallery
             </Button>
           </div>
+        ) : (
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className="w-full h-full object-cover"
+          />
+        )}
+
+        {/* Camera overlay */}
+        {isStreaming && (
+          <div className="absolute inset-4 border-2 border-white/30 rounded-2xl pointer-events-none">
+            <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-white rounded-tl-2xl"></div>
+            <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-white rounded-tr-2xl"></div>
+            <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-white rounded-bl-2xl"></div>
+            <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-white rounded-br-2xl"></div>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Controls */}
+      <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/50 to-transparent">
+        <div className="flex items-center justify-center space-x-8">
+          <Button
+            variant="ghost"
+            size="lg"
+            onClick={onSelectFromGallery}
+            className="text-white hover:bg-white/20 rounded-full w-16 h-16 p-0"
+          >
+            <Upload size={24} />
+          </Button>
+
+          <Button
+            onClick={capturePhoto}
+            disabled={!isStreaming}
+            className="bg-white hover:bg-gray-100 text-gray-900 rounded-full w-20 h-20 p-0 shadow-2xl disabled:opacity-50"
+          >
+            <Camera size={32} />
+          </Button>
+
+          <div className="w-16 h-16" /> {/* Spacer for symmetry */}
         </div>
-      </DialogContent>
-    </Dialog>
+
+        <p className="text-center text-white/80 text-sm mt-4">
+          Tap the camera button to capture your receipt
+        </p>
+      </div>
+    </div>
   );
 }
