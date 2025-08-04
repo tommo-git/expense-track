@@ -22,6 +22,9 @@ Preferred communication style: Simple, everyday language.
 - ✅ **Cross-user receipt access**: Admins can view and manage receipts from all users in system
 - ✅ **Professional login interface**: Modern glassmorphic design with email validation and toggle views
 - ✅ **Logout functionality**: Proper session cleanup and redirection throughout the application
+- ✅ **Homepage redesign**: Professional "Expenses" branding with "Smart Receipt Management" tagline
+- ✅ **Cache clearing**: Forced browser cache refresh to show updated design immediately
+- ✅ **Demo credentials**: Admin login details displayed for easy testing (admin@expenses.com / admin123)
 
 **August 4, 2025 - Enhanced Bulk Operations & Duplicate Detection**
 - ✅ **Unlimited ZIP file support**: Removed 15-file limit, now supports up to 50 files with 200MB capacity

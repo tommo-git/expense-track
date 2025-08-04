@@ -64,13 +64,23 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50/80 via-white to-purple-50/80 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
+        {/* App branding header */}
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
+            Expenses
+          </h1>
+          <p className="text-gray-600 text-lg">
+            Smart Receipt Management & Expense Tracking
+          </p>
+        </div>
+        
         <Card className="backdrop-blur-xl bg-white/90 border-white/20 shadow-2xl">
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              {isRegisterMode ? "Create Account" : "Welcome to Expenses"}
+            <CardTitle className="text-2xl font-bold text-gray-800">
+              {isRegisterMode ? "Create Account" : "Welcome Back"}
             </CardTitle>
-            <CardDescription>
-              {isRegisterMode ? "Sign up to start tracking your receipts" : "Sign in to access your receipt tracker"}
+            <CardDescription className="text-gray-600">
+              {isRegisterMode ? "Sign up to start tracking your receipts and expenses" : "Sign in to access your receipt tracker"}
             </CardDescription>
           </CardHeader>
           
@@ -172,6 +182,15 @@ export default function Login() {
             </CardFooter>
           </form>
         </Card>
+        
+        {!isRegisterMode && (
+          <div className="mt-6 text-center">
+            <div className="backdrop-blur-xl bg-white/70 border-white/20 shadow-lg rounded-lg p-4">
+              <p className="text-sm text-gray-600 mb-2">Demo Admin Account:</p>
+              <p className="text-xs text-gray-500">admin@expenses.com / admin123</p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
