@@ -1,12 +1,16 @@
 import { Request, Response, NextFunction } from "express";
 import { storage } from "../storage";
-import { verifyGoogleToken } from "../services/auth";
+// Google OAuth removed - using simple auth
 
 export interface AuthenticatedRequest extends Request {
   user?: {
     id: string;
     email: string;
     displayName: string;
+    role: string;
+    passwordHash: string;
+    lastLoginAt: Date | null;
+    createdAt: Date;
   };
 }
 
@@ -28,11 +32,7 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
       return res.status(401).json({ error: "User not found" });
     }
 
-    req.user = {
-      id: user.id,
-      email: user.email,
-      displayName: user.displayName,
-    };
+    req.user = user;
 
     next();
   } catch (error) {
@@ -50,11 +50,7 @@ export async function optionalAuth(req: AuthenticatedRequest, res: Response, nex
       if (session && session.expiresAt >= new Date()) {
         const user = await storage.getUser(session.userId);
         if (user) {
-          req.user = {
-            id: user.id,
-            email: user.email,
-            displayName: user.displayName,
-          };
+          req.user = user;
         }
       }
     }

@@ -50,7 +50,7 @@ export default function AdminDashboard() {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("/api/auth/signout", { method: "POST" });
+      return apiRequest("POST", "/api/auth/signout");
     },
     onSuccess: () => {
       setLocation("/login");
@@ -59,7 +59,7 @@ export default function AdminDashboard() {
 
   const deleteReceiptMutation = useMutation({
     mutationFn: async (receiptId: string) => {
-      return apiRequest(`/api/receipts/${receiptId}`, { method: "DELETE" });
+      return apiRequest("DELETE", `/api/receipts/${receiptId}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/receipts"] });

@@ -19,11 +19,7 @@ export default function Login() {
 
   const loginMutation = useMutation({
     mutationFn: async (credentials: { email: string; password: string }) => {
-      return apiRequest("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify(credentials),
-        headers: { "Content-Type": "application/json" },
-      });
+      return apiRequest("POST", "/api/auth/login", credentials);
     },
     onSuccess: () => {
       setLocation("/");
@@ -35,11 +31,7 @@ export default function Login() {
 
   const registerMutation = useMutation({
     mutationFn: async (userData: { email: string; displayName: string; password: string }) => {
-      return apiRequest("/api/auth/register", {
-        method: "POST",
-        body: JSON.stringify(userData),
-        headers: { "Content-Type": "application/json" },
-      });
+      return apiRequest("POST", "/api/auth/register", userData);
     },
     onSuccess: () => {
       setLocation("/");

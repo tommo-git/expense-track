@@ -192,7 +192,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/auth/me", optionalAuth, (req: AuthenticatedRequest, res) => {
     if (req.user) {
-      res.json({ user: req.user });
+      // Ensure we return all user fields including role
+      res.json({ 
+        user: {
+          id: req.user.id,
+          email: req.user.email,
+          displayName: req.user.displayName,
+          role: req.user.role
+        }
+      });
     } else {
       res.status(401).json({ error: "Not authenticated" });
     }
@@ -223,12 +231,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       res.json({ 
-        user: { 
-          id: user.id, 
-          email: user.email, 
-          displayName: user.displayName,
-          role: user.role
-        } 
+        user: user
       });
     } catch (error) {
       console.error('Registration error:', error);
@@ -258,12 +261,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
         
         res.json({ 
-          user: { 
-            id: user.id, 
-            email: user.email, 
-            displayName: user.displayName,
-            role: user.role
-          } 
+          user: user
         });
       } else {
         res.status(401).json({ error: 'Invalid email or password' });

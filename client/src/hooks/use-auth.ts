@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface User {
   id: string;
@@ -14,11 +15,23 @@ export function useAuth() {
     refetchOnWindowFocus: false,
   });
 
+  const signOutMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", "/api/auth/signout");
+    },
+    onSuccess: () => {
+      queryClient.clear();
+      window.location.href = "/login";
+    },
+  });
+
   return {
-    user: data?.user,
+    user: data?.user || null,
     isLoading,
     isAuthenticated: !!data?.user,
     isAdmin: data?.user?.role === "admin",
+    signOut: signOutMutation.mutate,
+    isSigningOut: signOutMutation.isPending,
     error,
   };
 }
