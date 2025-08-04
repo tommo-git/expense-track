@@ -1,7 +1,9 @@
 import { storage } from "../storage";
 import { randomBytes } from "crypto";
+import bcrypt from "bcryptjs";
+import type { RegisterUser, LoginUser, User } from "@shared/schema";
 
-// Simple authentication service - no Google OAuth
+// Create user session
 export async function createUserSession(userId: string): Promise<string> {
   const sessionId = randomBytes(32).toString("hex");
   const expiresAt = new Date();
@@ -17,14 +19,47 @@ export async function createUserSession(userId: string): Promise<string> {
   return sessionId;
 }
 
-// Simple login function for hardcoded credentials
-export async function authenticateUser(username: string, password: string): Promise<string | null> {
-  // Hardcoded credentials: TB / 123456
-  if (username === "TB" && password === "123456") {
-    // Return or create the hardcoded user ID
-    const hardcodedUserId = "fb67c116-6f04-4b29-9774-508121456789"; // Fixed user ID
-    return hardcodedUserId;
+// Register new user
+export async function registerUser(userData: RegisterUser): Promise<User> {
+  // Check if user already exists
+  const existingUser = await storage.getUserByEmail(userData.email);
+  if (existingUser) {
+    throw new Error("User with this email already exists");
   }
-  
-  return null;
+
+  // Hash password
+  const passwordHash = await bcrypt.hash(userData.password, 10);
+
+  // Create user
+  const user = await storage.createUser({
+    email: userData.email,
+    displayName: userData.displayName,
+    passwordHash,
+    role: "user",
+  });
+
+  return user;
+}
+
+// Authenticate user login
+export async function authenticateUser(credentials: LoginUser): Promise<User | null> {
+  const user = await storage.getUserByEmail(credentials.email);
+  if (!user) {
+    return null;
+  }
+
+  const isValidPassword = await bcrypt.compare(credentials.password, user.passwordHash);
+  if (!isValidPassword) {
+    return null;
+  }
+
+  // Update last login
+  await storage.updateUserLastLogin(user.id);
+
+  return user;
+}
+
+// Check if user is admin
+export function isAdmin(user: User): boolean {
+  return user.role === "admin";
 }

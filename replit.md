@@ -10,6 +10,19 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+**August 4, 2025 - Complete Authentication System Overhaul & Admin Portal**
+- ✅ **Complete authentication rewrite**: Removed hardcoded TB/123456 credentials from homepage
+- ✅ **Email-based user registration**: Users register with email address as username + password
+- ✅ **Admin web portal**: Complete admin dashboard for viewing user logins and managing all receipts
+- ✅ **User role system**: Users can be assigned "user" or "admin" roles with different access levels
+- ✅ **Secure password hashing**: Implemented bcrypt for password security with proper salting
+- ✅ **Session-based authentication**: Persistent login sessions with secure cookie management
+- ✅ **Database schema migration**: Added password_hash, role, and last_login_at fields to users table
+- ✅ **Admin user management**: View all registered users with login history and account creation dates
+- ✅ **Cross-user receipt access**: Admins can view and manage receipts from all users in system
+- ✅ **Professional login interface**: Modern glassmorphic design with email validation and toggle views
+- ✅ **Logout functionality**: Proper session cleanup and redirection throughout the application
+
 **August 4, 2025 - Enhanced Bulk Operations & Duplicate Detection**
 - ✅ **Unlimited ZIP file support**: Removed 15-file limit, now supports up to 50 files with 200MB capacity
 - ✅ **Multi-select interface**: Checkbox selection system for bulk receipt management

@@ -4,11 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Trash2, CheckCircle, Clock, XCircle } from "lucide-react";
+import { Trash2, CheckCircle, Clock, XCircle, LogOut, Settings } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { useLocation } from "wouter";
 import CameraModal from "@/components/camera-modal";
 import ReceiptModal from "@/components/receipt-modal";
 import MultipleUploadModal from "@/components/multiple-upload-modal";
 import BottomNav from "@/components/bottom-nav";
+import { apiRequest } from "@/lib/queryClient";
 
 interface Receipt {
   id: string;
@@ -42,6 +45,8 @@ export default function Dashboard() {
   const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
   const [selectedReceiptIds, setSelectedReceiptIds] = useState<string[]>([]);
   const queryClient = useQueryClient();
+  const { user, isAdmin } = useAuth();
+  const [, setLocation] = useLocation();
 
   const getCurrentWeek = () => {
     const now = new Date();
@@ -141,6 +146,16 @@ export default function Dashboard() {
     },
   });
 
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("/api/auth/signout", { method: "POST" });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+      setLocation("/login");
+    },
+  });
+
   const handleCameraCapture = (imageData: string) => {
     uploadMutation.mutate(imageData);
   };
@@ -211,8 +226,34 @@ export default function Dashboard() {
       <div className="max-w-md mx-auto px-4 py-6">
         {/* Header */}
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold text-gray-900 mb-2">💰 Expenses</h1>
-          <p className="text-gray-600">Smart receipt management</p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-semibold text-gray-900 mb-2">💰 Expenses</h1>
+              <p className="text-gray-600">Welcome back, {user?.displayName}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              {isAdmin && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setLocation("/admin")}
+                  className="rounded-xl"
+                >
+                  <Settings className="h-4 w-4 mr-1" />
+                  Admin
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => logoutMutation.mutate()}
+                className="rounded-xl"
+              >
+                <LogOut className="h-4 w-4 mr-1" />
+                Sign Out
+              </Button>
+            </div>
+          </div>
         </div>
 
         {/* Week Summary */}

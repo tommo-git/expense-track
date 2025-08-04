@@ -6,9 +6,11 @@ import { z } from "zod";
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  email: text("email").notNull().unique(),
+  email: text("email").notNull().unique(), // Email is the username
   displayName: text("display_name").notNull(),
-  username: text("username").notNull().unique(), // Simple username field instead of googleSub
+  passwordHash: text("password_hash").notNull(),
+  role: text("role").notNull().default("user"), // user, admin
+  lastLoginAt: timestamp("last_login_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -77,6 +79,18 @@ export const userSessionsRelations = relations(userSessions, ({ one }) => ({
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
+  lastLoginAt: true,
+});
+
+export const registerUserSchema = z.object({
+  email: z.string().email("Please enter a valid email address"),
+  displayName: z.string().min(1, "Display name is required"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
+export const loginUserSchema = z.object({
+  email: z.string().email("Please enter a valid email address"),
+  password: z.string().min(1, "Password is required"),
 });
 
 export const insertReceiptSchema = createInsertSchema(receipts).omit({
@@ -99,6 +113,8 @@ export const insertUserSessionSchema = createInsertSchema(userSessions).omit({
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+export type RegisterUser = z.infer<typeof registerUserSchema>;
+export type LoginUser = z.infer<typeof loginUserSchema>;
 export type InsertReceipt = z.infer<typeof insertReceiptSchema>;
 export type Receipt = typeof receipts.$inferSelect;
 export type InsertWorkbook = z.infer<typeof insertWorkbookSchema>;

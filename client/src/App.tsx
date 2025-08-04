@@ -1,15 +1,16 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Route, Switch } from "wouter";
 import { useAuth } from "./hooks/use-auth";
-import MinimalApp from "./minimal-app";
+import Login from "./pages/login";
 import Dashboard from "./pages/dashboard-clean";
+import AdminDashboard from "./pages/admin";
 import StatsPage from "./pages/stats";
 import WeeksPage from "./pages/weeks";
 import { Toaster } from "@/components/ui/toaster";
 import { queryClient } from "@/lib/queryClient";
 
 function AppContent() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, isAdmin } = useAuth();
 
   if (isLoading) {
     return (
@@ -20,12 +21,17 @@ function AppContent() {
   }
 
   if (!user) {
-    // Force simple login interface - cache busting v4
-    return <MinimalApp key="simple-auth-v4-final-no-oauth" />;
+    return (
+      <Switch>
+        <Route path="/login" component={Login} />
+        <Route path="/" component={Login} />
+      </Switch>
+    );
   }
 
   return (
     <Switch>
+      <Route path="/admin" component={isAdmin ? AdminDashboard : Dashboard} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/stats" component={StatsPage} />
       <Route path="/weeks" component={WeeksPage} />

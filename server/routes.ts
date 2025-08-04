@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import { storage } from "./storage";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "./middleware/auth";
-import { createUserSession, authenticateUser } from "./services/auth";
+import { createUserSession, authenticateUser, registerUser, isAdmin } from "./services/auth";
 import { extractReceiptData } from "./services/openai";
 import { createWeeklyWorkbook, getCurrentISOWeek, getISOWeek } from "./services/excel";
 import { insertReceiptSchema } from "@shared/schema";
@@ -198,25 +198,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Simple username/password login
+  // User registration
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const { email, displayName, password } = req.body;
+      
+      // Validate input
+      if (!email || !displayName || !password) {
+        return res.status(400).json({ error: "All fields are required" });
+      }
+      
+      if (password.length < 6) {
+        return res.status(400).json({ error: "Password must be at least 6 characters" });
+      }
+      
+      const user = await registerUser({ email, displayName, password });
+      const sessionId = await createUserSession(user.id);
+      
+      res.cookie("session_id", sessionId, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+      });
+      
+      res.json({ 
+        user: { 
+          id: user.id, 
+          email: user.email, 
+          displayName: user.displayName,
+          role: user.role
+        } 
+      });
+    } catch (error) {
+      console.error('Registration error:', error);
+      if (error instanceof Error && error.message.includes("already exists")) {
+        res.status(409).json({ error: error.message });
+      } else {
+        res.status(500).json({ error: 'Registration failed' });
+      }
+    }
+  });
+
+  // User login
   app.post("/api/auth/login", async (req, res) => {
     try {
-      const { username, password } = req.body;
+      const { email, password } = req.body;
       
-      const userId = await authenticateUser(username, password);
+      const user = await authenticateUser({ email, password });
       
-      if (userId) {
-        // Try to find existing user or create
-        let user = await storage.getUserByUsername('TB');
-        
-        if (!user) {
-          user = await storage.createUser({
-            email: 'tb@receipts.com',
-            displayName: 'TB User',
-            username: 'TB'
-          });
-        }
-        
+      if (user) {
         const sessionId = await createUserSession(user.id);
         
         res.cookie("session_id", sessionId, {
@@ -226,13 +257,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
           maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
         });
         
-        res.json({ user: { id: user.id, email: user.email, displayName: user.displayName } });
+        res.json({ 
+          user: { 
+            id: user.id, 
+            email: user.email, 
+            displayName: user.displayName,
+            role: user.role
+          } 
+        });
       } else {
-        res.status(401).json({ error: 'Invalid username or password' });
+        res.status(401).json({ error: 'Invalid email or password' });
       }
     } catch (error) {
       console.error('Login error:', error);
       res.status(500).json({ error: 'Login failed' });
+    }
+  });
+
+  // Admin routes
+  app.get("/api/admin/users", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      if (!isAdmin(req.user!)) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+      
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      console.error('Get users error:', error);
+      res.status(500).json({ error: 'Failed to fetch users' });
+    }
+  });
+
+  app.get("/api/admin/receipts", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      if (!isAdmin(req.user!)) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+      
+      // Get all receipts across all users
+      const users = await storage.getAllUsers();
+      let allReceipts = [];
+      
+      for (const user of users) {
+        const userReceipts = await storage.getReceiptsByUser(user.id);
+        const receiptsWithUser = userReceipts.map(receipt => ({
+          ...receipt,
+          user: { email: user.email, displayName: user.displayName }
+        }));
+        allReceipts.push(...receiptsWithUser);
+      }
+      
+      // Sort by creation date
+      allReceipts.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+      
+      res.json(allReceipts);
+    } catch (error) {
+      console.error('Get admin receipts error:', error);
+      res.status(500).json({ error: 'Failed to fetch receipts' });
     }
   });
 
