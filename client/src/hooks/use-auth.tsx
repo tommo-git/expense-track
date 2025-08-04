@@ -1,11 +1,14 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, getQueryFn, apiRequest } from "@/lib/queryClient";
 
-interface User {
+export interface User {
   id: string;
   email: string;
   displayName: string;
+  role?: string;
 }
+
+
 
 export function useAuth() {
   const { data: authResponse, isLoading } = useQuery<{user: User} | null>({
@@ -26,9 +29,12 @@ export function useAuth() {
     },
   });
 
+  const isAdmin = user?.role === "admin";
+
   return {
     user,
     isLoading,
+    isAdmin,
     signOut: signOutMutation.mutate,
     isSigningOut: signOutMutation.isPending,
   };

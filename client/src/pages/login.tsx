@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Eye, EyeOff } from "lucide-react";
 
 export default function Login() {
@@ -22,6 +22,8 @@ export default function Login() {
       return apiRequest("POST", "/api/auth/login", credentials);
     },
     onSuccess: () => {
+      // Invalidate auth query to immediately update user state
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
       setLocation("/");
     },
     onError: (error) => {
@@ -34,6 +36,8 @@ export default function Login() {
       return apiRequest("POST", "/api/auth/register", userData);
     },
     onSuccess: () => {
+      // Invalidate auth query to immediately update user state
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
       setLocation("/");
     },
     onError: (error) => {
