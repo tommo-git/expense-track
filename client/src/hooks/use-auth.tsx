@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { queryClient, getQueryFn, apiRequest } from "@/lib/queryClient";
+import { queryClient, getQueryFn, apiRequest } from "../lib/queryClient";
 
 export interface User {
   id: string;
