@@ -64,13 +64,16 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50/80 via-white to-purple-50/80 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        {/* App branding header */}
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
-            Expenses
+        {/* App branding header - NEW DESIGN */}
+        <div className="text-center mb-8 animate-fade-in">
+          <h1 className="text-5xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-blue-800 bg-clip-text text-transparent mb-3 tracking-tight">
+            💰 Expenses
           </h1>
-          <p className="text-gray-600 text-lg">
+          <p className="text-gray-700 text-xl font-medium">
             Smart Receipt Management & Expense Tracking
+          </p>
+          <p className="text-gray-500 text-sm mt-2">
+            Professional expense management made simple
           </p>
         </div>
         
