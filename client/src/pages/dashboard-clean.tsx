@@ -39,6 +39,8 @@ export default function Dashboard() {
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
   const [selectedWeek, setSelectedWeek] = useState("current");
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
+  const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
+  const [selectedReceiptIds, setSelectedReceiptIds] = useState<string[]>([]);
   const queryClient = useQueryClient();
 
   const getCurrentWeek = () => {
@@ -106,6 +108,39 @@ export default function Dashboard() {
     },
   });
 
+  const batchDeleteMutation = useMutation({
+    mutationFn: async (receiptIds: string[]) => {
+      const response = await fetch('/api/receipts/batch-delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ receiptIds }),
+      });
+      if (!response.ok) throw new Error('Batch delete failed');
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/weeks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/receipts"] });
+      setSelectedReceiptIds([]);
+      setIsMultiSelectMode(false);
+    },
+  });
+
+  const removeDuplicatesMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch('/api/receipts/remove-duplicates', {
+        method: 'POST',
+      });
+      if (!response.ok) throw new Error('Remove duplicates failed');
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/weeks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/receipts"] });
+      alert(`Removed ${data.duplicatesRemoved} duplicate receipts`);
+    },
+  });
+
   const handleCameraCapture = (imageData: string) => {
     uploadMutation.mutate(imageData);
   };
@@ -149,6 +184,28 @@ export default function Dashboard() {
     return weekData?.receipts || [];
   };
 
+  const toggleReceiptSelection = (receiptId: string) => {
+    setSelectedReceiptIds(prev => 
+      prev.includes(receiptId) 
+        ? prev.filter(id => id !== receiptId)
+        : [...prev, receiptId]
+    );
+  };
+
+  const handleBatchDelete = () => {
+    if (selectedReceiptIds.length === 0) return;
+    
+    if (confirm(`Are you sure you want to delete ${selectedReceiptIds.length} receipts? This action cannot be undone.`)) {
+      batchDeleteMutation.mutate(selectedReceiptIds);
+    }
+  };
+
+  const handleRemoveDuplicates = () => {
+    if (confirm('This will scan all your receipts and remove duplicates, keeping the first processed version of each. Continue?')) {
+      removeDuplicatesMutation.mutate();
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 pb-20" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif' }}>
       <div className="max-w-md mx-auto px-4 py-6">
@@ -181,19 +238,90 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* Receipts List */}
-        <div className="flex items-center justify-between mb-6">
+        {/* Receipts List Header */}
+        <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-semibold text-gray-900">Receipts</h2>
-          <Select value={selectedWeek} onValueChange={setSelectedWeek}>
-            <SelectTrigger className="w-36 bg-white/80 backdrop-blur-sm border-gray-200/50 rounded-xl h-10">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="bg-white/95 backdrop-blur-xl border-gray-200/50 rounded-2xl">
-              <SelectItem value="current" className="rounded-xl">This Week</SelectItem>
-              <SelectItem value="all" className="rounded-xl">All Receipts</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-3">
+            <Select value={selectedWeek} onValueChange={setSelectedWeek}>
+              <SelectTrigger className="w-36 bg-white/80 backdrop-blur-sm border-gray-200/50 rounded-xl h-10">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-white/95 backdrop-blur-xl border-gray-200/50 rounded-2xl">
+                <SelectItem value="current" className="rounded-xl">This Week</SelectItem>
+                <SelectItem value="all" className="rounded-xl">All Receipts</SelectItem>
+              </SelectContent>
+            </Select>
+            
+            {!isMultiSelectMode && getReceiptsToShow().length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsMultiSelectMode(true)}
+                className="rounded-xl"
+              >
+                Select
+              </Button>
+            )}
+          </div>
         </div>
+
+        {/* Multi-select actions */}
+        {isMultiSelectMode && (
+          <div className="bg-blue-50/50 backdrop-blur-sm rounded-2xl p-4 mb-4 border border-blue-100/40">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-medium text-gray-700">
+                  {selectedReceiptIds.length} selected
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const allIds = getReceiptsToShow().map(r => r.id);
+                    setSelectedReceiptIds(selectedReceiptIds.length === allIds.length ? [] : allIds);
+                  }}
+                  className="text-xs rounded-xl"
+                >
+                  {selectedReceiptIds.length === getReceiptsToShow().length ? 'Deselect All' : 'Select All'}
+                </Button>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRemoveDuplicates}
+                  disabled={removeDuplicatesMutation.isPending}
+                  className="text-xs rounded-xl"
+                >
+                  {removeDuplicatesMutation.isPending ? 'Removing...' : 'Remove Duplicates'}
+                </Button>
+                
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleBatchDelete}
+                  disabled={selectedReceiptIds.length === 0 || batchDeleteMutation.isPending}
+                  className="text-xs rounded-xl"
+                >
+                  {batchDeleteMutation.isPending ? 'Deleting...' : `Delete (${selectedReceiptIds.length})`}
+                </Button>
+                
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setIsMultiSelectMode(false);
+                    setSelectedReceiptIds([]);
+                  }}
+                  className="text-xs rounded-xl"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {isLoading || isLoadingAll ? (
           <div className="space-y-4">
@@ -206,12 +334,43 @@ export default function Dashboard() {
             {getReceiptsToShow().map((receipt) => (
               <div
                 key={receipt.id}
-                className="bg-white/70 backdrop-blur-xl rounded-2xl shadow-sm border border-gray-200/40 p-5 hover:bg-white/80 transition-all duration-200 active:scale-[0.98]"
+                className={`bg-white/70 backdrop-blur-xl rounded-2xl shadow-sm border transition-all duration-200 p-5 hover:bg-white/80 active:scale-[0.98] ${
+                  isMultiSelectMode && selectedReceiptIds.includes(receipt.id)
+                    ? 'border-blue-400/60 bg-blue-50/30'
+                    : 'border-gray-200/40'
+                }`}
               >
                 <div className="flex items-center space-x-4">
+                  {/* Multi-select checkbox */}
+                  {isMultiSelectMode && (
+                    <div 
+                      className="flex-shrink-0 cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleReceiptSelection(receipt.id);
+                      }}
+                    >
+                      <div className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-colors ${
+                        selectedReceiptIds.includes(receipt.id)
+                          ? 'bg-blue-600 border-blue-600'
+                          : 'border-gray-300 hover:border-blue-400'
+                      }`}>
+                        {selectedReceiptIds.includes(receipt.id) && (
+                          <i className="fas fa-check text-white text-xs"></i>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  
                   <div 
                     className="w-14 h-14 bg-gradient-to-br from-gray-50 to-gray-100/80 rounded-2xl flex items-center justify-center overflow-hidden cursor-pointer shadow-sm border border-gray-200/30"
-                    onClick={() => setSelectedReceipt(receipt)}
+                    onClick={() => {
+                      if (isMultiSelectMode) {
+                        toggleReceiptSelection(receipt.id);
+                      } else {
+                        setSelectedReceipt(receipt);
+                      }
+                    }}
                   >
                     {receipt.status === 'processing' ? (
                       <Clock size={20} className="text-gray-400 animate-pulse" />
@@ -226,7 +385,13 @@ export default function Dashboard() {
                   
                   <div 
                     className="flex-1 cursor-pointer" 
-                    onClick={() => setSelectedReceipt(receipt)}
+                    onClick={() => {
+                      if (isMultiSelectMode) {
+                        toggleReceiptSelection(receipt.id);
+                      } else {
+                        setSelectedReceipt(receipt);
+                      }
+                    }}
                   >
                     <h3 className="font-semibold text-gray-900 text-lg">{receipt.merchant}</h3>
                     <p className="text-sm text-gray-600 font-medium">
@@ -251,35 +416,37 @@ export default function Dashboard() {
                     </p>
                     <div className="flex items-center justify-end mt-2 gap-2">
                       {getStatusIcon(receipt.status)}
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-50/80 rounded-full"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <Trash2 size={16} />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent className="bg-white/95 backdrop-blur-xl border-gray-200/50 rounded-2xl">
-                          <AlertDialogHeader>
-                            <AlertDialogTitle className="text-gray-900 font-semibold">Delete Receipt</AlertDialogTitle>
-                            <AlertDialogDescription className="text-gray-600">
-                              Are you sure you want to delete this receipt from {receipt.merchant}? This action cannot be undone.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
-                            <AlertDialogAction
-                              onClick={() => deleteReceiptMutation.mutate(receipt.id)}
-                              className="bg-red-600 hover:bg-red-700 rounded-xl"
+                      {!isMultiSelectMode && (
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-50/80 rounded-full"
+                              onClick={(e) => e.stopPropagation()}
                             >
-                              Delete
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
+                              <Trash2 size={16} />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent className="bg-white/95 backdrop-blur-xl border-gray-200/50 rounded-2xl">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle className="text-gray-900 font-semibold">Delete Receipt</AlertDialogTitle>
+                              <AlertDialogDescription className="text-gray-600">
+                                Are you sure you want to delete this receipt from {receipt.merchant}? This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => deleteReceiptMutation.mutate(receipt.id)}
+                                className="bg-red-600 hover:bg-red-700 rounded-xl"
+                              >
+                                Delete
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      )}
                     </div>
                   </div>
                 </div>

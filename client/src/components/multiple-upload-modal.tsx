@@ -119,7 +119,7 @@ export default function MultipleUploadModal({ isOpen, onClose }: MultipleUploadM
             <Upload size={48} className="mx-auto text-gray-400 mb-4" />
             <p className="text-gray-600 font-medium mb-2">Drop files here or click to browse</p>
             <p className="text-sm text-gray-500">
-              Supports images, PDFs, and ZIP archives (max 20 files)
+              Supports images, PDFs, and ZIP archives (max 50 files)
             </p>
           </div>
 

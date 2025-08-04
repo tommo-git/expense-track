@@ -14,7 +14,7 @@ import { processPDFInvoice, isPDFFile } from "./services/pdf";
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB for zip files and PDFs
+  limits: { fileSize: 200 * 1024 * 1024 }, // 200MB for large zip files and PDFs
   fileFilter: (req, file, cb) => {
     if (file.mimetype.startsWith('image/') || 
         file.mimetype === 'application/zip' || 
@@ -26,6 +26,92 @@ const upload = multer({
     }
   }
 });
+
+// Helper function to check for duplicate receipts using simple image comparison
+async function isDuplicateReceipt(newImageBuffer: Buffer, userId: string): Promise<boolean> {
+  try {
+    const existingReceipts = await storage.getReceiptsByUser(userId);
+    const newImageBase64 = newImageBuffer.toString('base64');
+    
+    // Simple duplicate detection: compare first 1000 characters of base64 image data
+    // This catches exact duplicates and very similar images
+    const newImageSample = newImageBase64.substring(0, 1000);
+    
+    for (const receipt of existingReceipts) {
+      if (receipt.imgUrl && receipt.imgUrl.includes('base64,')) {
+        const existingImageData = receipt.imgUrl.split('base64,')[1];
+        const existingSample = existingImageData.substring(0, 1000);
+        
+        // Calculate similarity (simple character match percentage)
+        let matches = 0;
+        const minLength = Math.min(newImageSample.length, existingSample.length);
+        for (let i = 0; i < minLength; i++) {
+          if (newImageSample[i] === existingSample[i]) matches++;
+        }
+        const similarity = matches / minLength;
+        
+        // Consider it a duplicate if 95% similar
+        if (similarity > 0.95) {
+          return true;
+        }
+      }
+    }
+    return false;
+  } catch (error) {
+    console.error('Error checking for duplicates:', error);
+    return false;
+  }
+}
+
+// Helper function to remove existing duplicates, keeping the first processed one
+async function removeDuplicateReceipts(userId: string): Promise<number> {
+  try {
+    const receipts = await storage.getReceiptsByUser(userId);
+    const duplicatesToDelete: string[] = [];
+    const processedImages: string[] = [];
+    
+    // Sort by creation date to keep the first processed
+    receipts.sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
+    
+    for (const receipt of receipts) {
+      if (receipt.imgUrl && receipt.imgUrl.includes('base64,')) {
+        const imageData = receipt.imgUrl.split('base64,')[1];
+        const imageSample = imageData.substring(0, 1000);
+        
+        let isDuplicate = false;
+        for (const processedSample of processedImages) {
+          let matches = 0;
+          const minLength = Math.min(imageSample.length, processedSample.length);
+          for (let i = 0; i < minLength; i++) {
+            if (imageSample[i] === processedSample[i]) matches++;
+          }
+          const similarity = matches / minLength;
+          
+          if (similarity > 0.95) {
+            isDuplicate = true;
+            break;
+          }
+        }
+        
+        if (isDuplicate) {
+          duplicatesToDelete.push(receipt.id);
+        } else {
+          processedImages.push(imageSample);
+        }
+      }
+    }
+    
+    // Delete duplicates
+    for (const receiptId of duplicatesToDelete) {
+      await storage.deleteReceipt(receiptId);
+    }
+    
+    return duplicatesToDelete.length;
+  } catch (error) {
+    console.error('Error removing duplicates:', error);
+    return 0;
+  }
+}
 
 // Helper function to extract images from zip buffer
 async function extractImagesFromZip(zipBuffer: Buffer): Promise<Array<{filename: string, buffer: Buffer, mimetype: string}>> {
@@ -221,6 +307,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return res.status(500).json({ error: "Failed to process PDF invoice" });
         }
       } else {
+        // Check for duplicates first
+        if (await isDuplicateReceipt(req.file.buffer, userId)) {
+          return res.status(409).json({ error: "This receipt appears to be a duplicate and was skipped" });
+        }
+        
         // Handle regular image files
         const base64Image = req.file.buffer.toString('base64');
 
@@ -275,7 +366,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Multiple image upload endpoint
-  app.post("/api/receipts/multiple", requireAuth, upload.array('images', 20), async (req: AuthenticatedRequest, res) => {
+  app.post("/api/receipts/multiple", requireAuth, upload.array('images', 50), async (req: AuthenticatedRequest, res) => {
     try {
       const files = req.files as Express.Multer.File[];
       if (!files || files.length === 0) {
@@ -289,6 +380,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Process each uploaded file (images or PDFs)
       for (const file of files) {
+        // Check for duplicates first
+        if (await isDuplicateReceipt(file.buffer, userId)) {
+          console.log(`Skipping duplicate file: ${file.originalname}`);
+          continue;
+        }
+        
         if (isPDFFile(file.mimetype)) {
           // Handle PDF files
           try {
@@ -426,6 +523,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Process each extracted image
       for (const image of images) {
+        // Check for duplicates first
+        if (await isDuplicateReceipt(image.buffer, userId)) {
+          console.log(`Skipping duplicate image: ${image.filename}`);
+          continue;
+        }
+        
         const base64Image = image.buffer.toString('base64');
         
         const receipt = await storage.createReceipt({
@@ -630,6 +733,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Download workbook error:", error);
       res.status(500).json({ error: "Failed to download workbook" });
+    }
+  });
+
+  // Batch delete receipts endpoint
+  app.post("/api/receipts/batch-delete", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { receiptIds } = req.body;
+      
+      if (!Array.isArray(receiptIds) || receiptIds.length === 0) {
+        return res.status(400).json({ error: "Receipt IDs array required" });
+      }
+
+      const userId = req.user!.id;
+      const deletedCount = [];
+      const weeksToUpdate = new Set<string>();
+
+      // Delete each receipt and track weeks that need workbook updates
+      for (const receiptId of receiptIds) {
+        const receipt = await storage.getReceipt(receiptId);
+        
+        if (receipt && receipt.userId === userId) {
+          const deleted = await storage.deleteReceipt(receiptId);
+          if (deleted) {
+            deletedCount.push(receiptId);
+            weeksToUpdate.add(receipt.isoWeek);
+          }
+        }
+      }
+
+      // Update workbooks for affected weeks
+      for (const isoWeek of Array.from(weeksToUpdate)) {
+        await updateWorkbook(userId, isoWeek);
+      }
+
+      res.json({ 
+        success: true, 
+        deletedCount: deletedCount.length,
+        deletedIds: deletedCount
+      });
+    } catch (error) {
+      console.error("Batch delete error:", error);
+      res.status(500).json({ error: "Failed to delete receipts" });
+    }
+  });
+
+  // Remove duplicate receipts endpoint
+  app.post("/api/receipts/remove-duplicates", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const deletedCount = await removeDuplicateReceipts(userId);
+      
+      // Update workbooks for all weeks since duplicates could be anywhere
+      const allReceipts = await storage.getReceiptsByUser(userId);
+      const weeks = Array.from(new Set(allReceipts.map(r => r.isoWeek)));
+      
+      for (const isoWeek of weeks) {
+        await updateWorkbook(userId, isoWeek);
+      }
+
+      res.json({ 
+        success: true, 
+        duplicatesRemoved: deletedCount,
+        message: `Removed ${deletedCount} duplicate receipts, keeping the first processed versions`
+      });
+    } catch (error) {
+      console.error("Remove duplicates error:", error);
+      res.status(500).json({ error: "Failed to remove duplicate receipts" });
     }
   });
 

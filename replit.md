@@ -10,6 +10,16 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+**August 4, 2025 - Enhanced Bulk Operations & Duplicate Detection**
+- ✅ **Unlimited ZIP file support**: Removed 15-file limit, now supports up to 50 files with 200MB capacity
+- ✅ **Multi-select interface**: Checkbox selection system for bulk receipt management
+- ✅ **Batch delete functionality**: Select multiple receipts and delete them in one operation
+- ✅ **Intelligent duplicate detection**: Automatically skips new duplicates during upload
+- ✅ **Duplicate cleanup tool**: Removes existing duplicates, keeping first processed version
+- ✅ **Enhanced file upload limits**: Multiple upload modal supports up to 50 files
+- ✅ **Smart content comparison**: Uses image content analysis for 95% similarity threshold
+- ✅ **Workbook auto-update**: Automatically updates Excel workbooks after bulk operations
+
 **August 1, 2025 - Complete App Rebuild with Working Camera & Navigation**
 - ✅ **COMPLETE app rebuild from ground up with all functionality**
 - ✅ Fixed camera modal with proper capture button and back navigation
