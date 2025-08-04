@@ -39,12 +39,40 @@ app.use((req, res, next) => {
 (async () => {
   const server = await registerRoutes(app);
 
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+    
+    // Create user-friendly error messages
+    let userMessage = "An unexpected error occurred. Please try again.";
+    
+    if (status === 400) {
+      userMessage = err.message || "Invalid request. Please check your input and try again.";
+    } else if (status === 401) {
+      userMessage = "You need to be logged in to access this feature.";
+    } else if (status === 403) {
+      userMessage = "You don't have permission to access this feature.";
+    } else if (status === 404) {
+      userMessage = "The requested resource was not found.";
+    } else if (status === 409) {
+      userMessage = err.message || "This action conflicts with existing data.";
+    } else if (status >= 500) {
+      // Server errors - check for database connection issues
+      if (err.message?.includes('database') || err.message?.includes('connection') || err.message?.includes('WebSocket')) {
+        userMessage = "We're experiencing database connectivity issues. Please try again in a moment.";
+      } else if (err.message?.includes('OpenAI') || err.message?.includes('API')) {
+        userMessage = "Our AI service is temporarily unavailable. Please try again later.";
+      } else {
+        userMessage = "A server error occurred. Our team has been notified.";
+      }
+    }
 
-    res.status(status).json({ message });
-    throw err;
+    // Log the actual error for debugging
+    console.error(`Error ${status} on ${req.method} ${req.path}:`, err);
+    
+    res.status(status).json({ 
+      error: userMessage,
+      ...(process.env.NODE_ENV === 'development' && { debug: err.message })
+    });
   });
 
   // importantly only setup vite in development and after

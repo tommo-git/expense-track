@@ -320,7 +320,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/receipts", requireAuth, upload.single('image'), async (req: AuthenticatedRequest, res) => {
     try {
       if (!req.file) {
-        return res.status(400).json({ error: "Image or PDF file required" });
+        return res.status(400).json({ error: "Please select an image or PDF file to upload." });
+      }
+
+      // Validate file size (200MB limit)
+      if (req.file.size > 200 * 1024 * 1024) {
+        return res.status(400).json({ error: "File size too large. Please choose a file smaller than 200MB." });
+      }
+
+      // Validate file type
+      if (!req.file.mimetype.startsWith('image/') && req.file.mimetype !== 'application/pdf') {
+        return res.status(400).json({ error: "Only image files (PNG, JPG, WEBP) and PDF documents are supported." });
       }
 
       const userId = req.user!.id;
@@ -384,12 +394,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         } catch (error) {
           console.error("PDF processing error:", error);
-          return res.status(500).json({ error: "Failed to process PDF invoice" });
+          return res.status(500).json({ error: "Unable to process PDF file. Please ensure it's a valid PDF document or try uploading an image instead." });
         }
       } else {
         // Check for duplicates first
         if (await isDuplicateReceipt(req.file.buffer, userId)) {
-          return res.status(409).json({ error: "This receipt appears to be a duplicate and was skipped" });
+          return res.status(409).json({ error: "This receipt appears to be a duplicate of one you've already uploaded." });
         }
         
         // Handle regular image files
@@ -439,9 +449,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           await storage.updateReceipt(receipt.id, { status: "failed" });
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Receipt upload error:", error);
-      res.status(500).json({ error: "Failed to process receipt" });
+      
+      // Provide specific error messages based on error type
+      if (error.message?.includes('OpenAI') || error.message?.includes('API')) {
+        res.status(500).json({ error: "Our receipt processing service is temporarily unavailable. Please try again later." });
+      } else if (error.message?.includes('database') || error.message?.includes('connection')) {
+        res.status(500).json({ error: "Database connection issue. Please try again in a moment." });
+      } else {
+        res.status(500).json({ error: "Failed to process receipt. Please check your file and try again." });
+      }
     }
   });
 

@@ -57,11 +57,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db
-      .insert(users)
-      .values(insertUser)
-      .returning();
-    return user;
+    try {
+      const [user] = await db
+        .insert(users)
+        .values(insertUser)
+        .returning();
+      return user;
+    } catch (error: any) {
+      console.error('Database error creating user:', error);
+      if (error.message?.includes('unique') || error.message?.includes('duplicate')) {
+        throw new Error('An account with this email already exists.');
+      }
+      throw new Error('Failed to create user account. Please try again.');
+    }
   }
 
   // Receipts
@@ -71,11 +79,16 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getReceiptsByUser(userId: string): Promise<Receipt[]> {
-    return await db
-      .select()
-      .from(receipts)
-      .where(eq(receipts.userId, userId))
-      .orderBy(desc(receipts.createdAt));
+    try {
+      return await db
+        .select()
+        .from(receipts)
+        .where(eq(receipts.userId, userId))
+        .orderBy(desc(receipts.createdAt));
+    } catch (error) {
+      console.error('Database error fetching user receipts:', error);
+      throw new Error('Failed to load receipts. Please refresh the page.');
+    }
   }
 
   async getReceiptsByUserAndWeek(userId: string, isoWeek: string): Promise<Receipt[]> {
@@ -87,11 +100,16 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createReceipt(insertReceipt: InsertReceipt): Promise<Receipt> {
-    const [receipt] = await db
-      .insert(receipts)
-      .values(insertReceipt)
-      .returning();
-    return receipt;
+    try {
+      const [receipt] = await db
+        .insert(receipts)
+        .values(insertReceipt)
+        .returning();
+      return receipt;
+    } catch (error) {
+      console.error('Database error creating receipt:', error);
+      throw new Error('Failed to save receipt to database. Please try again.');
+    }
   }
 
   async updateReceipt(id: string, updateData: Partial<InsertReceipt>): Promise<Receipt | undefined> {

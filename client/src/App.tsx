@@ -8,6 +8,7 @@ import StatsPage from "./pages/stats";
 import WeeksPage from "./pages/weeks";
 import { Toaster } from "@/components/ui/toaster";
 import { queryClient } from "@/lib/queryClient";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
 function AppContent() {
   const { user, isLoading, isAdmin } = useAuth();
@@ -42,10 +43,12 @@ function AppContent() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AppContent />
-      <Toaster />
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <AppContent />
+        <Toaster />
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
 
